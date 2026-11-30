@@ -7,7 +7,7 @@ import BuilderChinese from './BuilderChinese';
 import WordQuizChinese from './WordQuizChinese';
 import GuideChinese, { hasGuide } from './GuideChinese';
 import DictionaryChinese from './DictionaryChinese';
-import { ArrowLeft, Check, Lock, Mic, RotateCcw, Volume2, X } from 'lucide-react';
+import { AlertCircle, ArrowLeft, BarChart3, Book, Check, ChevronRight, ListChecks, Lock, MessageCircle, Mic, Play, Puzzle, RefreshCw, RotateCcw, Volume2, X, Zap } from 'lucide-react';
 
 /* Learn Chinese (Tools). The ONLY data source is /chinese_lessons.json (shown as it is, never rewritten).
    Progress and scores live in this browser (localStorage). */
@@ -149,6 +149,7 @@ export default function LearnChinese() {
   const [prog, setProg] = useState<Record<number, Prog>>(loadProg);
   const [route, setRoute] = useState<{ page: 'home' | 'lesson' | 'quiz' | 'progress' | 'talk' | 'shortcuts' | 'builder' | 'words' | 'dict'; n: number }>({ page: 'home', n: 1 });
   const [attempt, setAttempt] = useState(0);
+  const [ltab, setLtab] = useState<'learn' | 'words' | 'sent' | 'practice'>('learn');   // the four tabs of a lesson page
   const [mist, setMist] = useState<Q[]>(loadMist);
   const [mode, setMode] = useState<Mode>('lesson');
   const [preset, setPreset] = useState<Q[] | undefined>(undefined);
@@ -246,7 +247,7 @@ export default function LearnChinese() {
   const unlocked = (n: number) => n === 1 || !!prog[n - 1]?.passed || openL.includes(n);
   const unlockByHand = (n: number) => { if (!confirm(`Open Lesson ${n} now, without passing Lesson ${n - 1}?`)) return; const nx = [...new Set([...openL, n])]; setOpenL(nx); saveJ('learn-chinese-unlocked-v1', nx); };
   const lesson = lessons.find((l) => l.number === route.n) || lessons[0];
-  const go = (page: 'home' | 'lesson' | 'quiz' | 'progress' | 'talk' | 'shortcuts' | 'builder' | 'words' | 'dict', n = route.n) => { if (page === 'quiz') setAttempt((a) => a + 1); setMode('lesson'); setPreset(undefined); setRoute({ page, n }); };
+  const go = (page: 'home' | 'lesson' | 'quiz' | 'progress' | 'talk' | 'shortcuts' | 'builder' | 'words' | 'dict', n = route.n) => { if (page === 'quiz') setAttempt((a) => a + 1); if (page === 'lesson' && (n !== route.n || route.page === 'home')) setLtab('learn'); setMode('lesson'); setPreset(undefined); setRoute({ page, n }); };
 
   const finish = (n: number, pct: number, sec: Sec, missed: Q[], got: Q[]) => {
     const gotIds = new Set(got.map(qid));
@@ -318,30 +319,49 @@ export default function LearnChinese() {
     <div className="max-w-3xl mx-auto p-3 sm:p-6 text-[#111]">
       {route.page === 'home' && (
         <>
-          <h1 className="text-2xl font-bold">Learn Chinese</h1>
-          <p className="text-neutral-600 text-sm mb-1">16 lessons. Score {PASS}% or more in a lesson's quiz to open the next one.</p>
-          <p className={`text-xs mb-3 ${cloud === 'off' ? 'text-red-700' : 'text-neutral-500'}`}>{cloud === 'on' ? 'Progress is saved to your account — it follows you to any phone or computer.' : cloud === 'off' ? 'Progress is saved on this device only (the database table is not there yet, or no connection).' : 'Checking your saved progress…'}</p>
-          <div className="border border-neutral-300 rounded-lg bg-white p-3 mb-4">
-            <div className="flex items-end justify-between"><div><div className="font-mono text-[11px] tracking-[0.14em] uppercase text-neutral-600 font-semibold">My progress</div><div className="text-3xl font-bold">{doneN} <span className="text-base font-normal text-neutral-600">of {lessons.length} lessons passed</span></div></div><div className="text-right"><div className="text-3xl font-bold text-[#e8552a]">{avg}%</div><div className="text-xs text-neutral-600">average best mark</div></div></div>
-            <div className="h-2.5 bg-[#f4f3f1] rounded mt-2"><div className="h-full bg-green-600 rounded" style={{ width: `${(doneN / lessons.length) * 100}%` }} /></div>
-            {!!Object.keys(secTot).length && <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3">{Object.entries(SECNAME).map(([k, nm]) => { const t = secTot[k]; const pc = t && t[1] ? Math.round((t[0] / t[1]) * 100) : null; return <div key={k} className="bg-[#f4f3f1] rounded p-2"><div className="text-[11px] text-neutral-600">{nm}</div><div className={`font-bold ${pc !== null && pc < PASS ? 'text-[#e8552a]' : ''}`}>{pc === null ? '–' : pc + '%'}</div></div>; })}</div>}
-            <div className="mt-3"><div className="flex justify-between text-sm"><span>Level: <b>{level}</b>{toNext > 0 && <span className="text-neutral-600"> · {toNext} more {toNext === 1 ? 'lesson' : 'lessons'} to the next level</span>}</span></div></div>
-            <div className="mt-2"><div className="flex justify-between text-sm"><span>Today's goal</span><b>{todayN} of {goal} answers{todayN >= goal ? ' — done' : ''}</b></div><Bar v={(todayN / goal) * 100} color="bg-[#e8552a]" /></div>
-            <div className="grid grid-cols-2 gap-2 mt-3"><button onClick={() => go('progress')} className="border border-[#111] rounded-lg py-2 font-semibold">Full progress report</button><button onClick={() => go('shortcuts')} className="bg-[#111] text-white rounded-lg py-2 font-semibold">Shortcuts — quick rules</button></div>
-            <button onClick={() => go('dict')} className="mt-2 w-full border border-[#111] rounded-lg py-2 font-semibold">Dictionary — all the words</button>
-            <div className="text-sm text-neutral-700 mt-3">Study streak: <b>{streak} {streak === 1 ? 'day' : 'days'}</b> · answers today: <b>{days[today] || 0}</b>{cards.length > 0 && <> · words and sentences known well: <b>{known} of {cards.length}</b></>}</div>
-          </div>
-          <div className="border-2 border-[#111] rounded-lg bg-white p-3 mb-4">
-            <div className="font-mono text-[11px] tracking-[0.14em] uppercase text-neutral-600 font-semibold mb-2">Today's plan — do these in order</div>
-            <div className="grid gap-2">
-              <button disabled={!dueCards.length} onClick={() => start('review', reviewSet())} className="flex items-center gap-3 text-left rounded-lg p-2.5 bg-[#f4f3f1] disabled:opacity-50"><span className="w-7 h-7 rounded-full bg-[#111] text-white text-sm font-bold flex items-center justify-center shrink-0">1</span><span className="flex-1"><b>Daily review</b><span className="block text-xs text-neutral-600">{dueCards.length ? `${dueCards.length} words and sentences are due today (20 at a time)` : cards.length ? 'Nothing due today — well done' : 'Opens after your first lesson quiz'}</span></span></button>
-              <button disabled={!mist.length} onClick={startPractice} className="flex items-center gap-3 text-left rounded-lg p-2.5 bg-[#f4f3f1] disabled:opacity-50"><span className="w-7 h-7 rounded-full bg-[#111] text-white text-sm font-bold flex items-center justify-center shrink-0">2</span><span className="flex-1"><b>Practice my mistakes</b><span className="block text-xs text-neutral-600">{mist.length ? `${mist.length} questions you got wrong before` : 'No mistakes waiting'}</span></span></button>
-              <button onClick={() => go('words')} className="flex items-center gap-3 text-left rounded-lg p-2.5 bg-[#f4f3f1]"><span className="w-7 h-7 rounded-full bg-[#111] text-white text-sm font-bold flex items-center justify-center shrink-0">4</span><span className="flex-1"><b>Word quiz</b><span className="block text-xs text-neutral-600">Every word of the lessons you have done: choose the English. Missed words come back</span></span></button>
-              <button onClick={() => go('builder')} className="flex items-center gap-3 text-left rounded-lg p-2.5 bg-[#f4f3f1]"><span className="w-7 h-7 rounded-full bg-[#111] text-white text-sm font-bold flex items-center justify-center shrink-0">5</span><span className="flex-1"><b>Sentence builder</b><span className="block text-xs text-neutral-600">Question → statement → Chinese, block by block. New sentences every round</span></span></button>
-              <button onClick={() => go('talk')} className="flex items-center gap-3 text-left rounded-lg p-2.5 bg-[#111] text-white"><span className="w-7 h-7 rounded-full bg-white text-[#111] text-sm font-bold flex items-center justify-center shrink-0">6</span><span className="flex-1"><b>Talk — AI conversation partner</b><span className="block text-xs opacity-90">Speak with a "supplier" using your lesson words; it answers out loud and corrects you</span></span></button>
-              {nextLesson && <button onClick={() => go('lesson', nextLesson.number)} className="flex items-center gap-3 text-left rounded-lg p-2.5 bg-[#e8552a] text-white"><span className="w-7 h-7 rounded-full bg-white text-[#111] text-sm font-bold flex items-center justify-center shrink-0">3</span><span className="flex-1"><b>{prog[nextLesson.number] ? 'Repeat' : 'Start'} Lesson {nextLesson.number}: {nextLesson.title}</b><span className="block text-xs opacity-90">Study it, then take the quiz</span></span></button>}
+          <div className="flex items-end justify-between gap-2"><h1 className="text-2xl font-bold">Learn Chinese</h1><span className="text-xs text-neutral-500 text-right">{level}{cloud === 'on' ? ' · saved to your account' : cloud === 'off' ? ' · saved on this phone only' : ''}</span></div>
+
+          {/* one line of progress; the detail lives in the progress report */}
+          <button onClick={() => go('progress')} className="mt-3 w-full text-left border border-neutral-300 rounded-xl bg-white p-3">
+            <div className="flex gap-2 text-center">
+              <div className="flex-1"><div className="text-xl font-bold">{doneN}<span className="text-sm font-normal text-neutral-500"> / {lessons.length}</span></div><div className="text-[11px] text-neutral-600">lessons passed</div></div>
+              <div className="flex-1 border-x border-neutral-200"><div className="text-xl font-bold">{streak}<span className="text-sm font-normal text-neutral-500"> {streak === 1 ? 'day' : 'days'}</span></div><div className="text-[11px] text-neutral-600">study streak</div></div>
+              <div className="flex-1"><div className="text-xl font-bold">{todayN}<span className="text-sm font-normal text-neutral-500"> / {goal}</span></div><div className="text-[11px] text-neutral-600">answers today</div></div>
             </div>
+            <div className="h-2 bg-[#f4f3f1] rounded mt-3"><div className="h-full bg-green-600 rounded" style={{ width: `${(doneN / lessons.length) * 100}%` }} /></div>
+          </button>
+
+          {nextLesson && <button onClick={() => go('lesson', nextLesson.number)} className="mt-3 w-full flex items-center gap-3 text-left rounded-xl p-4 bg-[#e8552a] text-white">
+            <Play className="w-6 h-6 shrink-0" /><span className="flex-1 min-w-0"><span className="block text-xs opacity-90">{prog[nextLesson.number] ? 'Continue' : 'Next lesson'}</span><b className="block text-lg leading-tight">Lesson {nextLesson.number}: {nextLesson.title}</b></span><ChevronRight className="w-5 h-5 shrink-0" />
+          </button>}
+
+          <H>Practice today</H>
+          <div className="grid grid-cols-2 gap-2">
+            {([
+              { k: 'review', icon: RefreshCw, name: 'Daily review', sub: dueCards.length ? `${dueCards.length} due` : cards.length ? 'nothing due' : 'after lesson 1', on: () => start('review', reviewSet()), off: !dueCards.length, hot: dueCards.length > 0 },
+              { k: 'mist', icon: AlertCircle, name: 'My mistakes', sub: mist.length ? `${mist.length} to fix` : 'none waiting', on: startPractice, off: !mist.length, hot: mist.length > 0 },
+              { k: 'words', icon: ListChecks, name: 'Word quiz', sub: 'choose, then type', on: () => go('words'), off: false, hot: false },
+              { k: 'builder', icon: Puzzle, name: 'Sentence builder', sub: 'block by block', on: () => go('builder'), off: false, hot: false },
+            ] as { k: string; icon: typeof RefreshCw; name: string; sub: string; on: () => void; off: boolean; hot: boolean }[]).map((t) => (
+              <button key={t.k} disabled={t.off} onClick={t.on} className="flex items-center gap-3 text-left border border-neutral-300 rounded-xl bg-white p-3 disabled:opacity-50">
+                <span className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${t.hot ? 'bg-[#e8552a] text-white' : 'bg-[#f4f3f1]'}`}><t.icon className="w-5 h-5" /></span>
+                <span className="min-w-0"><b className="block leading-tight">{t.name}</b><span className="block text-xs text-neutral-600">{t.sub}</span></span>
+              </button>
+            ))}
+            <button onClick={() => go('talk')} className="col-span-2 flex items-center gap-3 text-left rounded-xl bg-[#111] text-white p-3">
+              <span className="w-10 h-10 rounded-full bg-white text-[#111] flex items-center justify-center shrink-0"><MessageCircle className="w-5 h-5" /></span>
+              <span className="flex-1 min-w-0"><b className="block leading-tight">Chat with the AI partner</b><span className="block text-xs opacity-80">Talk or type; it answers and corrects you</span></span><ChevronRight className="w-5 h-5 shrink-0" />
+            </button>
           </div>
+
+          <H>Look up</H>
+          <div className="flex gap-2">
+            {([['dict', Book, 'Dictionary'], ['shortcuts', Zap, 'Shortcuts'], ['progress', BarChart3, 'Progress']] as ['dict' | 'shortcuts' | 'progress', typeof Book, string][]).map(([pg, Icon, nm]) => (
+              <button key={pg} onClick={() => go(pg)} className="flex-1 flex flex-col items-center gap-1.5 border border-neutral-300 rounded-xl bg-white py-3"><Icon className="w-5 h-5" /><span className="text-sm font-semibold">{nm}</span></button>
+            ))}
+          </div>
+
+          <H>Lessons</H>
           <div className="grid gap-2">
             {lessons.map((l) => {
               const p = prog[l.number]; const open = unlocked(l.number);
@@ -349,8 +369,8 @@ export default function LearnChinese() {
                 <div key={l.number} role="button" tabIndex={0} onClick={() => { if (open) go('lesson', l.number); }}
                   className={`flex items-center gap-3 text-left border rounded-lg p-3 bg-white ${open ? 'border-neutral-300 hover:border-[#111] cursor-pointer' : 'border-neutral-200'}`}>
                   <span className={`w-10 h-10 rounded-full flex items-center justify-center font-bold shrink-0 ${p?.passed ? 'bg-green-600 text-white' : 'bg-[#f4f3f1]'}`}>{p?.passed ? <Check className="w-5 h-5" /> : l.number}</span>
-                  <span className={`flex-1 min-w-0 ${open ? '' : 'opacity-50'}`}><span className="block font-semibold">{l.number}. {l.title}</span><span className="block text-xs text-neutral-600">{l.subtitle}</span>{p?.sec && <span className="block text-[11px] font-mono text-neutral-600 mt-0.5">{Object.entries(SECNAME).map(([k, nm]) => p.sec![k] ? `${nm.split(' ')[0]} ${p.sec![k][0]}/${p.sec![k][1]}` : '').filter(Boolean).join(' · ')}</span>}</span>
-                  <span className="text-xs font-mono text-right shrink-0">{!open ? <button onClick={(e) => { e.stopPropagation(); unlockByHand(l.number); }} className="border border-[#111] rounded-lg px-2.5 py-1.5 bg-white font-sans font-semibold text-xs inline-flex items-center gap-1"><Lock className="w-3.5 h-3.5" /> Unlock</button> : p ? <>{p.passed ? <span className="text-green-700">Passed</span> : <span className="text-[#e8552a]">Repeat</span>}<br />best {p.best}%<br />{p.tries}× tried</> : <span className="text-neutral-500">Not started</span>}</span>
+                  <span className={`flex-1 min-w-0 ${open ? '' : 'opacity-50'}`}><span className="block font-semibold">{l.number}. {l.title}</span><span className="block text-xs text-neutral-600">{l.subtitle}</span></span>
+                  <span className="text-xs font-mono text-right shrink-0">{!open ? <button onClick={(e) => { e.stopPropagation(); unlockByHand(l.number); }} className="border border-[#111] rounded-lg px-2.5 py-1.5 bg-white font-sans font-semibold text-xs inline-flex items-center gap-1"><Lock className="w-3.5 h-3.5" /> Unlock</button> : p ? <>{p.passed ? <span className="text-green-700">Passed</span> : <span className="text-[#e8552a]">Repeat</span>} {p.best}%</> : <span className="text-neutral-500">Not started</span>}</span>
                 </div>
               );
             })}
@@ -361,15 +381,17 @@ export default function LearnChinese() {
       {route.page === 'lesson' && (
         <>
           <button onClick={() => go('home')} className="flex items-center gap-1 text-sm mb-3"><ArrowLeft className="w-4 h-4" /> All lessons</button>
-          <h1 className="text-2xl font-bold">Lesson {lesson.number}: {lesson.title}</h1>
-          <button onClick={() => { const el = document.getElementById('ask-lesson'); el?.scrollIntoView({ behavior: 'smooth', block: 'center' }); (el?.querySelector('button') as HTMLButtonElement | null)?.focus(); }} className="mt-2 text-sm border border-[#111] rounded-full px-3 py-1.5 bg-white font-semibold">Have a doubt? Ask the teacher ↓</button>
-          <button onClick={() => go('shortcuts')} className="mt-2 ml-2 text-sm border border-[#111] rounded-full px-3 py-1.5 bg-white font-semibold">Shortcuts</button>
-          <button onClick={() => go('dict')} className="mt-2 ml-2 text-sm border border-[#111] rounded-full px-3 py-1.5 bg-white font-semibold">Dictionary</button>
+          <h1 className="text-2xl font-bold leading-tight">Lesson {lesson.number}: {lesson.title}</h1>
           <p className="text-neutral-600 text-sm">{lesson.subtitle}</p>
+          <div className="sticky top-0 z-10 -mx-3 sm:-mx-6 px-3 sm:px-6 py-2 mt-3 bg-[#f4f3f1]">
+            <div className="flex gap-1 bg-white border border-neutral-300 rounded-xl p-1">
+              {([['learn', 'Learn'], ['words', 'Words'], ['sent', 'Sentences'], ['practice', 'Practice']] as [typeof ltab, string][]).map(([k, nm]) => <button key={k} onClick={() => { setLtab(k); window.scrollTo(0, 0); }} className={`flex-1 rounded-lg py-2 text-sm font-semibold ${ltab === k ? 'bg-[#111] text-white' : 'text-neutral-700'}`}>{nm}</button>)}
+            </div>
+          </div>
 
-          {hasGuide(lesson.number) && <div className="mt-4"><GuideChinese key={lesson.number} n={lesson.number} /></div>}
+          {ltab === 'learn' && hasGuide(lesson.number) && <div className="mt-2"><GuideChinese key={lesson.number} n={lesson.number} /></div>}
 
-          <H>New words</H>
+          {ltab === 'words' && <><H>New words ({lesson.words.length + (lesson.extraWords?.length || 0)})</H>
           <div className="border border-neutral-300 rounded-lg bg-white divide-y">
             {[...lesson.words, ...(lesson.extraWords || [])].map((w, i) => (
               <div key={i} className="flex items-center gap-3 p-2.5">
@@ -379,9 +401,9 @@ export default function LearnChinese() {
                 <Spk text={w.chinese} />
               </div>
             ))}
-          </div>
+          </div></>}
 
-          {(lesson.pattern || lesson.notes?.length) && <>
+          {ltab === 'learn' && (lesson.pattern || lesson.notes?.length) && <>
             <H>Pattern and notes</H>
             <div className="border border-neutral-300 rounded-lg bg-white p-3">
               {lesson.pattern && <div className="font-bold text-lg mb-2 text-[#e8552a]">{lesson.pattern}</div>}
@@ -389,7 +411,7 @@ export default function LearnChinese() {
             </div>
           </>}
 
-          {!!lesson.buildSteps?.length && <>
+          {ltab === 'learn' && !!lesson.buildSteps?.length && <>
             <H>Build the sentence step by step</H>
             <div className="border border-neutral-300 rounded-lg bg-white divide-y">
               {lesson.buildSteps.map((s, i) => (
@@ -399,7 +421,7 @@ export default function LearnChinese() {
             </div>
           </>}
 
-          {!!lesson.sentenceBuilder?.length && <>
+          {ltab === 'learn' && !!lesson.sentenceBuilder?.length && <>
             <H>Sentence builder — pick one from each column, left to right</H>
             <div className="overflow-x-auto border border-neutral-300 rounded-lg bg-white">
               <table className="w-full text-sm">
@@ -409,8 +431,8 @@ export default function LearnChinese() {
             </div>
           </>}
 
-          {!!lesson.examples?.length && <>
-            <H>Example sentences</H>
+          {ltab === 'sent' && !!lesson.examples?.length && <>
+            <H>Example sentences ({lesson.examples.length})</H>
             <div className="border border-neutral-300 rounded-lg bg-white divide-y">
               {lesson.examples.map((e, i) => (
                 <div key={i} className="flex items-center gap-3 p-2.5">
@@ -421,7 +443,7 @@ export default function LearnChinese() {
             </div>
           </>}
 
-          {!!lesson.conversation?.length && <>
+          {ltab === 'sent' && !!lesson.conversation?.length && <>
             <H>Conversation</H>
             <div className="border border-neutral-300 rounded-lg bg-white divide-y">
               {lesson.conversation.map((c, i) => (
@@ -434,15 +456,21 @@ export default function LearnChinese() {
             </div>
           </>}
 
-          <button onClick={() => go('quiz')} className="mt-6 w-full bg-[#e8552a] text-white font-bold rounded-lg py-3.5 text-base">{(() => { const r = loadJ<{ n: number; i: number; qs: unknown[] } | null>(rKey(lesson.number), null); return r && r.n === lesson.number && r.i > 0 && r.i < r.qs.length ? `Continue the quiz (question ${r.i + 1} of ${r.qs.length})` : 'Take the quiz'; })()}</button>
-          <H>Have a doubt?</H>
-          <AskChinese key={lesson.number} lesson={lesson} earlier={lessons.filter((l) => l.number < lesson.number)} />
-          <H>Extra practice — ear, mouth and tones (does not change the quiz mark)</H>
+          {ltab !== 'practice' && <button onClick={() => { setLtab(ltab === 'learn' ? 'words' : ltab === 'words' ? 'sent' : 'practice'); window.scrollTo(0, 0); }} className="mt-5 w-full border border-[#111] rounded-xl py-3 font-semibold bg-white flex items-center justify-center gap-2">Next: {ltab === 'learn' ? 'Words' : ltab === 'words' ? 'Sentences' : 'Practice'} <ChevronRight className="w-4 h-4" /></button>}
+
+          {ltab === 'practice' && <>
+          <button onClick={() => go('quiz')} className="mt-2 w-full bg-[#e8552a] text-white font-bold rounded-lg py-3.5 text-base">{(() => { const r = loadJ<{ n: number; i: number; qs: unknown[] } | null>(rKey(lesson.number), null); return r && r.n === lesson.number && r.i > 0 && r.i < r.qs.length ? `Continue the quiz (question ${r.i + 1} of ${r.qs.length})` : 'Take the quiz'; })()}</button>
+          {prog[lesson.number] && <div className="text-center text-sm text-neutral-600 mt-1">Best mark {prog[lesson.number].best}% · {prog[lesson.number].tries} {prog[lesson.number].tries === 1 ? 'try' : 'tries'} · {PASS}% opens the next lesson</div>}
+          <H>Extra practice — ear, mouth, tones</H>
           <div className="grid sm:grid-cols-3 gap-2">
             {([['listen', 'Listening', 'Hear a sentence, type it', listenQs], ['speak', 'Speaking', 'Say it, the phone checks you', speakQs], ['tone', 'Tones', 'Pick the right tone', toneQs]] as [Mode, string, string, (l: Lesson) => Q[]][]).map(([m, nm, d, mk]) => (
               <button key={m} onClick={() => start(m, mk(lesson), lesson.number)} className="border border-[#111] rounded-lg p-3 text-left bg-white"><b>{nm}</b><span className="block text-xs text-neutral-600">{d}</span><span className="block text-xs font-mono mt-1">{extra[lesson.number]?.[m] !== undefined ? `best ${extra[lesson.number][m]}%` : 'not tried'}</span></button>
             ))}
           </div>
+          </>}
+
+          <div className="mt-6"><AskChinese key={lesson.number} lesson={lesson} earlier={lessons.filter((l) => l.number < lesson.number)} /></div>
+          <div className="flex justify-center gap-4 mt-3 text-sm"><button onClick={() => go('dict')} className="underline">Dictionary</button><button onClick={() => go('shortcuts')} className="underline">Shortcuts</button></div>
         </>
       )}
 
@@ -497,7 +525,7 @@ export default function LearnChinese() {
           <div className="border border-neutral-300 rounded-lg bg-white p-3">
             {cards.length ? <>
               <div className="flex h-4 rounded overflow-hidden bg-[#f4f3f1]"><div className="bg-green-600" style={{ width: `${(mem.known / cards.length) * 100}%` }} /><div className="bg-[#e8552a]" style={{ width: `${(mem.learning / cards.length) * 100}%` }} /></div>
-              <div className="grid grid-cols-3 gap-2 mt-2 text-sm"><div><b className="text-green-700">{mem.known}</b> known well</div><div><b className="text-[#e8552a]">{mem.learning}</b> learning</div><div><b>{mem.fresh}</b> new</div></div>
+              <div className="flex flex-wrap gap-x-5 gap-y-1 mt-2 text-sm"><div><b className="text-green-700">{mem.known}</b> known well</div><div><b className="text-[#e8552a]">{mem.learning}</b> learning</div><div><b>{mem.fresh}</b> new</div></div>
               <div className="text-xs text-neutral-600 mt-1">{dueCards.length} due for review today · "known well" = answered right 3 reviews in a row</div>
             </> : <div className="text-sm text-neutral-600">Starts after your first lesson quiz.</div>}
           </div>
