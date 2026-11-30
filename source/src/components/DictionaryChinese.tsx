@@ -19,7 +19,7 @@ const SKEY = 'learn-chinese-dict-stars-v1', MKEY = 'learn-chinese-mywords-v1';
 
 export default function DictionaryChinese({ lessons, done, onBack }: { lessons: DictLesson[]; done: number[]; onBack: () => void }) {
   const [q, setQ] = useState('');
-  const [src, setSrc] = useState<'all' | 'lesson' | 'done' | 'extra' | 'mine' | 'star'>('all');
+  const [src, setSrc] = useState<'all' | 'lesson' | 'done' | 'extra' | 'parts' | 'mine' | 'star'>('all');
   const [sort, setSort] = useState<'lesson' | 'en' | 'py'>('lesson');
   const [cover, setCover] = useState<'none' | 'en' | 'zh'>('none');
   const [seen, setSeen] = useState<Record<string, boolean>>({});
@@ -36,7 +36,7 @@ export default function DictionaryChinese({ lessons, done, onBack }: { lessons: 
 
   const rows = useMemo(() => {
     const k = norm(q.trim());
-    let r = all.filter((w) => src === 'all' || (src === 'star' ? stars.includes(w.id) : src === 'done' ? w.src === 'lesson' && done.includes(w.n) : w.src === src));
+    let r = all.filter((w) => src === 'all' || (src === 'star' ? stars.includes(w.id) : src === 'done' ? w.src === 'lesson' && done.includes(w.n) : src === 'parts' ? w.tag === 'Factory spare parts' : w.src === src));
     if (k) r = r.filter((w) => norm(w.e).includes(k) || norm(w.p).replace(/ /g, '').includes(k.replace(/ /g, '')) || w.c.includes(q.trim()));
     if (sort === 'en') r = [...r].sort((a, b) => a.e.toLowerCase().localeCompare(b.e.toLowerCase()));
     if (sort === 'py') r = [...r].sort((a, b) => norm(a.p).localeCompare(norm(b.p)));
@@ -46,7 +46,7 @@ export default function DictionaryChinese({ lessons, done, onBack }: { lessons: 
   const star = (id: string) => { const nx = stars.includes(id) ? stars.filter((x) => x !== id) : [...stars, id]; setStars(nx); save(SKEY, nx); };
   const add = () => { if (!form) return; const e = form.e.trim(), p = form.p.trim(); if (!e || !p) { alert('Type the English and the pinyin.'); return; } const nx = [...mine, { e, p, c: form.c.trim() }]; setMine(nx); save(MKEY, nx); setForm(null); setSrc('mine'); };
   const remove = (id: string) => { const i = Number(id.split('|')[1]); if (!confirm('Remove this word from your own list?')) return; const nx = mine.filter((_, k) => k !== i); setMine(nx); save(MKEY, nx); };
-  const count = (s: typeof src) => all.filter((w) => (s === 'all' ? true : s === 'star' ? stars.includes(w.id) : s === 'done' ? w.src === 'lesson' && done.includes(w.n) : w.src === s)).length;
+  const count = (s: typeof src) => all.filter((w) => (s === 'all' ? true : s === 'star' ? stars.includes(w.id) : s === 'done' ? w.src === 'lesson' && done.includes(w.n) : s === 'parts' ? w.tag === 'Factory spare parts' : w.src === s)).length;
   const Chip = ({ v, label }: { v: typeof src; label: string }) => <button onClick={() => { setSrc(v); setShow(60); }} className={`px-3 py-1.5 rounded-full border text-sm whitespace-nowrap ${src === v ? 'bg-[#111] text-white border-[#111]' : 'bg-white border-neutral-400'}`}>{label} <span className="font-mono text-xs opacity-70">{count(v)}</span></button>;
 
   return (
@@ -67,7 +67,7 @@ export default function DictionaryChinese({ lessons, done, onBack }: { lessons: 
       </div>}
 
       <div className="relative mt-3"><Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500" /><input value={q} onChange={(e) => { setQ(e.target.value); setShow(60); }} placeholder="Search: money, qian, 钱…" autoCapitalize="off" autoCorrect="off" spellCheck={false} className="w-full border border-neutral-400 rounded-lg pl-9 pr-3 py-2.5 bg-white" /></div>
-      <div className="flex gap-2 mt-2 overflow-x-auto pb-1"><Chip v="all" label="All" /><Chip v="done" label="Lessons I have done" /><Chip v="lesson" label="All 16 lessons" /><Chip v="extra" label="Extra words" /><Chip v="mine" label="My words" /><Chip v="star" label="★ To learn" /></div>
+      <div className="flex gap-2 mt-2 overflow-x-auto pb-1"><Chip v="all" label="All" /><Chip v="done" label="Lessons I have done" /><Chip v="lesson" label="All 16 lessons" /><Chip v="parts" label="Factory spare parts" /><Chip v="extra" label="Extra words" /><Chip v="mine" label="My words" /><Chip v="star" label="★ To learn" /></div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2 text-sm">
         <label className="flex items-center gap-1">Order <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} className="border border-neutral-400 rounded px-2 py-1 bg-white"><option value="lesson">by lesson</option><option value="en">English A–Z</option><option value="py">pinyin A–Z</option></select></label>
         <label className="flex items-center gap-1">Test myself <select value={cover} onChange={(e) => { setCover(e.target.value as typeof cover); setSeen({}); }} className="border border-neutral-400 rounded px-2 py-1 bg-white"><option value="none">show everything</option><option value="en">hide the English</option><option value="zh">hide the Chinese</option></select></label>
