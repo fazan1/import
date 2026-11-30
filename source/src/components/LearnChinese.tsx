@@ -5,6 +5,7 @@ import AskChinese from './AskChinese';
 import ShortcutsChinese from './ShortcutsChinese';
 import BuilderChinese from './BuilderChinese';
 import WordQuizChinese from './WordQuizChinese';
+import GuideChinese, { hasGuide } from './GuideChinese';
 import { ArrowLeft, Check, Lock, Mic, RotateCcw, Volume2, X } from 'lucide-react';
 
 /* Learn Chinese (Tools). The ONLY data source is /chinese_lessons.json (shown as it is, never rewritten).
@@ -362,6 +363,8 @@ export default function LearnChinese() {
           <button onClick={() => { const el = document.getElementById('ask-lesson'); el?.scrollIntoView({ behavior: 'smooth', block: 'center' }); (el?.querySelector('button') as HTMLButtonElement | null)?.focus(); }} className="mt-2 text-sm border border-[#111] rounded-full px-3 py-1.5 bg-white font-semibold">Have a doubt? Ask the teacher ↓</button>
           <button onClick={() => go('shortcuts')} className="mt-2 ml-2 text-sm border border-[#111] rounded-full px-3 py-1.5 bg-white font-semibold">Shortcuts</button>
           <p className="text-neutral-600 text-sm">{lesson.subtitle}</p>
+
+          {hasGuide(lesson.number) && <div className="mt-4"><GuideChinese key={lesson.number} n={lesson.number} /></div>}
 
           <H>New words</H>
           <div className="border border-neutral-300 rounded-lg bg-white divide-y">
