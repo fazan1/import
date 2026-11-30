@@ -33,16 +33,29 @@ const twist = () => [
 ].join(' ');
 
 let RATE = (() => { try { return localStorage.getItem('learn-chinese-voice') === 'slow' ? 0.7 : 1; } catch { return 1; } })();
-function speak(text: string, onEnd?: () => void) {
+function speak(text: string, onEnd?: () => void, rate?: number) {
   try {
     const synth = window.speechSynthesis; if (!synth) return;
     synth.cancel();
-    const u = new SpeechSynthesisUtterance(text); u.lang = 'zh-CN'; u.rate = RATE;
+    const u = new SpeechSynthesisUtterance(text); u.lang = 'zh-CN'; u.rate = rate ?? RATE;
     const v = synth.getVoices().find((x) => /^zh[-_]CN/i.test(x.lang)) || synth.getVoices().find((x) => /^zh/i.test(x.lang));
     if (v) u.voice = v;
     if (onEnd) u.onend = onEnd;
     synth.speak(u);
   } catch { /* ignore */ }
+}
+/* several lines one after the other (the corrected sentence, then the partner's line); onEnd fires once, after the last —
+   or after a generous wait, because some phones never report the end of speech */
+function speakSeq(texts: string[], onEnd?: () => void) {
+  try {
+    const synth = window.speechSynthesis; const list = texts.filter(Boolean);
+    let fired = false; const end = () => { if (!fired) { fired = true; onEnd?.(); } };
+    if (!synth || !list.length) { end(); return; }
+    synth.cancel();
+    const v = synth.getVoices().find((x) => /^zh[-_]CN/i.test(x.lang)) || synth.getVoices().find((x) => /^zh/i.test(x.lang));
+    list.forEach((t, i) => { const u = new SpeechSynthesisUtterance(t); u.lang = 'zh-CN'; u.rate = RATE; if (v) u.voice = v; if (i === list.length - 1) u.onend = end; synth.speak(u); });
+    window.setTimeout(end, 2500 + list.join('').length * 650);
+  } catch { onEnd?.(); }
 }
 const Spk = ({ text }: { text: string }) => <button onClick={() => speak(text)} aria-label="Listen" className="shrink-0 w-8 h-8 rounded-full border border-current flex items-center justify-center"><Volume2 className="w-4 h-4" /></button>;
 
@@ -74,6 +87,12 @@ export default function TalkChinese({ lessons, level, onBack, onAnswer }: { less
   const [long, setLong] = useState(() => loadOpt('long'));
   const [suggest, setSuggest] = useState(() => { try { return localStorage.getItem('learn-chinese-talk-suggest') !== '0'; } catch { return true; } });   // the three tap-to-send answers; off = he makes his own sentence
   const [tapped, setTapped] = useState(0);
+  // VOICE CONVERSATION (owner: 'AI chat by voice, slowly, to improve my oral'): the partner speaks slowly, then the microphone opens by itself
+  const [voice, setVoice] = useState(() => loadOpt('voice'));
+  const voiceRef = useRef(voice); voiceRef.current = voice;
+  const listenRef = useRef<() => void>(() => {});
+  const aliveRef = useRef(true);
+  useEffect(() => () => { aliveRef.current = false; }, []);
   const setOpt = (k: string, v: boolean, f: (b: boolean) => void) => { f(v); try { localStorage.setItem('learn-chinese-talk-' + k, v ? '1' : '0'); } catch { /* ignore */ } };
   const timerOn = false;   // off by default: a learner needs thinking time, not pressure
   const [hintStep, setHintStep] = useState(0);     // 0 hidden, 1 the first word only, 2 the whole line
@@ -111,7 +130,10 @@ export default function TalkChinese({ lessons, level, onBack, onAnswer }: { less
       if (j.feedback && next.length && next[next.length - 1].who === 'me') next[next.length - 1] = { ...(next[next.length - 1] as Extract<Msg, { who: 'me' }>), fb: j.feedback };
       next.push({ who: 'ai', line: j.reply });
       setMsgs(next); setHint(j.hint || null); setOpts(Array.isArray(j.options) ? j.options : []); { const bye = /zai ?jian|再见/i.test(String((list[list.length - 1] as { text?: string } | undefined)?.text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')); setDone(isLong ? bye : !!j.done || bye); }
-      t0.current = Date.now(); speak(j.reply.chinese, () => { t0.current = Date.now(); });
+      t0.current = Date.now();
+      { const bye2 = /zai ?jian|再见/i.test(String((list[list.length - 1] as { text?: string } | undefined)?.text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')); const over = isLong ? bye2 : !!j.done || bye2;
+        const fix = voiceRef.current && j.feedback && !j.feedback.ok && j.feedback.better?.chinese ? [j.feedback.better.chinese] : [];
+        speakSeq([...fix, j.reply.chinese], () => { t0.current = Date.now(); if (voiceRef.current && !over && aliveRef.current) window.setTimeout(() => { if (aliveRef.current && voiceRef.current) listenRef.current(); }, 400); }); }
     } catch (e) { setErr('No connection to the AI partner. ' + String((e as Error).message || e)); }
     finally { setBusy(false); }
   };
@@ -171,6 +193,9 @@ export default function TalkChinese({ lessons, level, onBack, onAnswer }: { less
     } catch { setHearing(false); setMicErr('The phone could not start listening.'); }
   };
 
+  listenRef.current = listen;
+  const setVoiceMode = (v: boolean) => { setOpt('voice', v, setVoice); if (v && !slow) flipVoice(); if (!v) { try { recRef.current?.stop(); } catch { /* ignore */ } } };
+
   const mine = msgs.filter((m) => m.who === 'me') as Extract<Msg, { who: 'me' }>[];
   const good = mine.filter((m) => m.fb?.ok).length;
   const timed = mine.filter((m) => m.secs !== undefined && m.secs < 120);
@@ -192,6 +217,7 @@ export default function TalkChinese({ lessons, level, onBack, onAnswer }: { less
         <div className="font-mono text-[11px] tracking-[0.14em] uppercase text-neutral-600 font-semibold">How the conversation looks</div>
         <label className="flex items-start gap-3 cursor-pointer"><input type="checkbox" checked={pinyinOnly} onChange={(e) => setOpt('pinyin', e.target.checked, setPinyinOnly)} className="mt-1 w-5 h-5" /><span><b>Pinyin only</b><span className="block text-xs text-neutral-600">Chinese in English letters, no characters</span></span></label>
         <label className="flex items-start gap-3 cursor-pointer"><input type="checkbox" checked={showEn} onChange={(e) => setOpt('english', e.target.checked, setShowEn)} className="mt-1 w-5 h-5" /><span><b>Always show the English</b><span className="block text-xs text-neutral-600">The translation under every line, without tapping</span></span></label>
+        <label className="flex items-start gap-3 cursor-pointer"><input type="checkbox" checked={voice} onChange={(e) => setVoiceMode(e.target.checked)} className="mt-1 w-5 h-5" /><span><b>Voice conversation</b><span className="block text-xs text-neutral-600">The partner speaks slowly, then the microphone opens by itself for your answer. A corrected sentence is spoken first, so you hear how it should sound</span></span></label>
         <label className="flex items-start gap-3 cursor-pointer"><input type="checkbox" checked={suggest} onChange={(e) => setOpt('suggest', e.target.checked, setSuggest)} className="mt-1 w-5 h-5" /><span><b>Suggested answers</b><span className="block text-xs text-neutral-600">Three answers to tap. Switch off to make your own sentence (the bulb still gives help)</span></span></label>
         <label className="flex items-start gap-3 cursor-pointer"><input type="checkbox" checked={long} onChange={(e) => setOpt('long', e.target.checked, setLong)} className="mt-1 w-5 h-5" /><span><b>Long conversation</b><span className="block text-xs text-neutral-600">It does not stop after a few lines; say zàijiàn to finish and get your score</span></span></label>
       </div>
@@ -210,12 +236,12 @@ export default function TalkChinese({ lessons, level, onBack, onAnswer }: { less
   return (
     <div className="pb-[26rem]">
       <div className="flex items-center justify-between text-sm mb-2"><button onClick={() => { window.speechSynthesis?.cancel(); setScene(null); }} className="flex items-center gap-1"><ArrowLeft className="w-4 h-4" /> Scenes</button><span className="font-mono text-xs">{scene.name} · lessons 1–{upTo}</span><button onClick={flipVoice} className="text-xs border border-[#111] rounded-full px-2.5 py-1 bg-white">Voice: <b>{slow ? 'slow' : 'normal'}</b></button></div>
-      <div className="flex flex-wrap gap-2 mb-2"><button onClick={() => setOpt('suggest', !suggest, setSuggest)} className={`text-xs border border-[#111] rounded-full px-2.5 py-1 ${suggest ? 'bg-white' : 'bg-[#111] text-white'}`}>Suggested answers: <b>{suggest ? 'on' : 'off'}</b></button>{!done && mine.length > 0 && <button onClick={() => { window.speechSynthesis?.cancel(); setDone(true); }} className="text-xs border border-[#111] rounded-full px-2.5 py-1 bg-white">End and see my score</button>}</div>
+      <div className="flex flex-wrap gap-2 mb-2"><button onClick={() => setVoiceMode(!voice)} className={`text-xs border border-[#111] rounded-full px-2.5 py-1 ${voice ? 'bg-[#e8552a] text-white border-[#e8552a]' : 'bg-white'}`}>Voice conversation: <b>{voice ? 'on' : 'off'}</b></button><button onClick={() => setOpt('suggest', !suggest, setSuggest)} className={`text-xs border border-[#111] rounded-full px-2.5 py-1 ${suggest ? 'bg-white' : 'bg-[#111] text-white'}`}>Suggested answers: <b>{suggest ? 'on' : 'off'}</b></button>{!done && mine.length > 0 && <button onClick={() => { window.speechSynthesis?.cancel(); setDone(true); }} className="text-xs border border-[#111] rounded-full px-2.5 py-1 bg-white">End and see my score</button>}</div>
       <div className="grid gap-2">
         {msgs.map((m, k) => m.who === 'ai' ? (
           <div key={k} className="max-w-[88%] bg-white border border-neutral-300 rounded-lg rounded-tl-none p-3">
             <div className="flex items-start gap-2"><div className="flex-1">{pinyinOnly ? <div className="font-mono text-xl font-semibold leading-snug">{m.line.pinyin}</div> : <><div className="text-2xl">{m.line.chinese}</div><div className="font-mono text-[15px]">{m.line.pinyin}</div></>}
-              {m.show || showEn ? <div className="text-sm text-neutral-600">{m.line.english}</div> : <button onClick={() => setMsgs(msgs.map((x, j) => (j === k ? { ...x, show: true } : x)))} className="text-xs underline text-neutral-600 flex items-center gap-1 mt-0.5"><Eye className="w-3 h-3" /> show English</button>}</div><Spk text={m.line.chinese} /></div>
+              {m.show || showEn ? <div className="text-sm text-neutral-600">{m.line.english}</div> : <button onClick={() => setMsgs(msgs.map((x, j) => (j === k ? { ...x, show: true } : x)))} className="text-xs underline text-neutral-600 flex items-center gap-1 mt-0.5"><Eye className="w-3 h-3" /> show English</button>}</div><div className="flex flex-col items-center gap-1"><Spk text={m.line.chinese} /><button onClick={() => speak(m.line.chinese, undefined, 0.5)} className="text-[11px] underline text-neutral-600">slow</button></div></div>
           </div>
         ) : (
           <div key={k} className="max-w-[88%] justify-self-end">
