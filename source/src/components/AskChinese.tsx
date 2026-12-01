@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type JSX } from 'react';
 import { Send, Trash2, Volume2 } from 'lucide-react';
 import { supabase, supabaseAnonKey } from '../lib/supabase';
 
@@ -23,6 +23,24 @@ const Line = ({ t }: { t: string }) => <>{t.split(/([一-鿿][一-鿿，。？�
 
 /* **word** in an answer is shown bold */
 const Rich = ({ t }: { t: string }) => <>{t.split(/\*\*(.+?)\*\*/g).map((p, i) => i % 2 ? <b key={i}><Line t={p} /></b> : <Line key={i} t={p} />)}</>;
+
+/* A whole answer: tables (| a | b |), bullets (- ), **bold** and plain lines — the same shapes the owner's own teacher uses. */
+function Answer({ text }: { text: string }) {
+  const lines = text.split('\n'); const out: JSX.Element[] = [];
+  const cells = (ln: string) => ln.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
+  for (let i = 0; i < lines.length; i++) {
+    const ln = lines[i];
+    if (/^\s*\|.*\|\s*$/.test(ln)) {
+      const rows: string[][] = [];
+      while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) { if (!/^[\s|:-]+$/.test(lines[i])) rows.push(cells(lines[i])); i++; }
+      i--;
+      out.push(<div key={i} className="overflow-x-auto my-2"><table className="border-collapse text-[14px]"><tbody>{rows.map((r, a) => <tr key={a}>{r.map((c, b) => <td key={b} className={'border border-neutral-400 px-2 py-1 whitespace-nowrap ' + (a === 0 ? 'bg-white font-semibold' : 'bg-white text-neutral-700')}><Rich t={c} /></td>)}</tr>)}</tbody></table></div>);
+    } else if (/^\s*[-•]\s+/.test(ln)) out.push(<p key={i} className="mb-1 pl-3 -indent-3">· <Rich t={ln.replace(/^\s*[-•]\s+/, '')} /></p>);
+    else if (/^\s*Next:/.test(ln)) out.push(<p key={i} className="mt-2 border-l-4 border-[#e8552a] pl-2 font-semibold"><Rich t={ln} /></p>);
+    else if (ln.trim()) out.push(<p key={i} className="mb-1.5 last:mb-0"><Rich t={ln.replace(/^#+\s*/, '')} /></p>);
+  }
+  return <>{out}</>;
+}
 
 const lessonText = (l: AskLesson) => [
   `Lesson ${l.number}: ${l.title}${l.subtitle ? ' — ' + l.subtitle : ''}`,
@@ -67,10 +85,10 @@ export default function AskChinese({ lesson, earlier, weak }: { lesson: AskLesso
     finally { setBusy(false); }
   };
   const lastQ = turns.length && turns[turns.length - 1].role === 'user' ? turns[turns.length - 1].text : '';
-  const testing = turns.length > 0 && turns[turns.length - 1].role === 'assistant' && /\bTry:|\?\s*$/.test(turns[turns.length - 1].text);
-  const NEXT = ['I am confused — say it simpler', 'One more example', 'Test me: ask me one question', 'Check my sentence: '];
+  const testing = turns.length > 0 && turns[turns.length - 1].role === 'assistant' && /(^|\n)\s*(Next:|\d+\.\s)/.test(turns[turns.length - 1].text);
+  const NEXT = ['Test me on this', 'One more example', 'Say it simpler', 'Check my sentence: '];
   const inRef = useRef<HTMLInputElement>(null);
-  const SUGGEST = ['Explain this lesson in 3 easy lines', 'Give me 3 example sentences', 'Test me: ask me one question'];
+  const SUGGEST = ['Explain this lesson\'s pattern', 'Test me: ask me one question', 'Give me 3 example sentences'];
 
   return (
     <div id="ask-lesson" className="border-2 border-[#111] rounded-lg bg-white">
@@ -83,7 +101,7 @@ export default function AskChinese({ lesson, earlier, weak }: { lesson: AskLesso
         {(turns.length > 0 || busy || err) && <div ref={boxRef} className="grid gap-2 max-h-[42vh] overflow-y-auto overscroll-contain border border-neutral-200 rounded-lg p-2 bg-white">
           {turns.map((t, k) => t.role === 'user'
             ? <div key={k} className="justify-self-end max-w-[88%] bg-[#111] text-white rounded-lg rounded-tr-none px-3 py-2">{t.text}</div>
-            : <div key={k} className="max-w-[94%] bg-[#f4f3f1] rounded-lg rounded-tl-none px-3 py-2 text-[15px] leading-relaxed">{t.text.split('\n').map((ln, i) => ln.trim() ? <p key={i} className={'mb-1.5 last:mb-0' + (/^\s*Try:/.test(ln) ? ' mt-2 border-l-4 border-[#e8552a] pl-2 font-semibold' : '')}><Rich t={ln} /></p> : null)}</div>)}
+            : <div key={k} className="max-w-[94%] bg-[#f4f3f1] rounded-lg rounded-tl-none px-3 py-2 text-[15px] leading-relaxed"><Answer text={t.text} /></div>)}
           {busy && <div className="text-sm text-neutral-600">The teacher is writing…</div>}
           {err && <div className="text-sm text-red-700 border border-red-600 bg-red-50 rounded-lg p-2">{err}{lastQ && <button onClick={() => ask(lastQ)} className="ml-2 underline font-semibold">Ask again</button>}</div>}
         </div>}
