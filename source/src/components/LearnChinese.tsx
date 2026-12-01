@@ -469,7 +469,7 @@ export default function LearnChinese() {
           </div>
           </>}
 
-          <div className="mt-6"><AskChinese key={lesson.number} lesson={lesson} earlier={lessons.filter((l) => l.number < lesson.number)} /></div>
+          <div className="mt-6"><AskChinese key={lesson.number} lesson={lesson} earlier={lessons.filter((l) => l.number < lesson.number)} weak={mist.filter((m) => m.n === lesson.number).slice(-8).map((m) => `${m.ask} -> ${m.answer}`).join('\n')} /></div>
           <div className="flex justify-center gap-4 mt-3 text-sm"><button onClick={() => go('dict')} className="underline">Dictionary</button><button onClick={() => go('shortcuts')} className="underline">Shortcuts</button></div>
         </>
       )}
