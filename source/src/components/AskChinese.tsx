@@ -68,9 +68,9 @@ export default function AskChinese({ lesson, earlier, weak }: { lesson: AskLesso
   };
   const lastQ = turns.length && turns[turns.length - 1].role === 'user' ? turns[turns.length - 1].text : '';
   const testing = turns.length > 0 && turns[turns.length - 1].role === 'assistant' && /\bTry:|\?\s*$/.test(turns[turns.length - 1].text);
-  const NEXT = ['Explain it more simply', 'Give me 3 more examples', 'Test me: ask me one question', 'Check my sentence: '];
+  const NEXT = ['I am confused — say it simpler', 'One more example', 'Test me: ask me one question', 'Check my sentence: '];
   const inRef = useRef<HTMLInputElement>(null);
-  const SUGGEST = ['Explain this lesson\'s pattern in a simple way', 'Give me 5 more example sentences', 'What mistakes do I keep making here?', 'Test me: ask me one question'];
+  const SUGGEST = ['Explain this lesson in 3 easy lines', 'Give me 3 example sentences', 'Test me: ask me one question'];
 
   return (
     <div id="ask-lesson" className="border-2 border-[#111] rounded-lg bg-white">
