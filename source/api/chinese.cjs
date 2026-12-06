@@ -139,7 +139,7 @@ module.exports = async (req, res) => {
 
   const vocab = str(body.vocab, 30000);
   const examples = str(body.examples, 12000);
-  const scene = str(body.scene, 600) || 'Free talk between a buyer and a Chinese supplier.';
+  const scene = str(body.scene, 2000) || 'Free talk between a buyer and a Chinese supplier.';
   const history = Array.isArray(body.messages) ? body.messages.slice(-14) : [];
   if (!vocab) return send(res, 400, { error: 'No words sent' });
 

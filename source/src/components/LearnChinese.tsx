@@ -2,12 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import TalkChinese from './TalkChinese';
 import AskChinese from './AskChinese';
+import CallChinese from './CallChinese';
 import ShortcutsChinese from './ShortcutsChinese';
 import BuilderChinese from './BuilderChinese';
 import WordQuizChinese from './WordQuizChinese';
 import GuideChinese, { hasGuide } from './GuideChinese';
 import DictionaryChinese from './DictionaryChinese';
-import { AlertCircle, ArrowLeft, BarChart3, Book, Check, ChevronRight, ListChecks, Lock, MessageCircle, Mic, Play, Puzzle, RefreshCw, RotateCcw, Volume2, X, Zap } from 'lucide-react';
+import { AlertCircle, ArrowLeft, BarChart3, Book, Check, ChevronRight, ListChecks, Lock, MessageCircle, Mic, Phone, Play, Puzzle, RefreshCw, RotateCcw, Volume2, X, Zap } from 'lucide-react';
 
 /* Learn Chinese (Tools). The ONLY data source is /chinese_lessons.json (shown as it is, never rewritten).
    Progress and scores live in this browser (localStorage). */
@@ -147,7 +148,7 @@ export default function LearnChinese() {
   const [lessons, setLessons] = useState<Lesson[] | null>(null);
   const [err, setErr] = useState('');
   const [prog, setProg] = useState<Record<number, Prog>>(loadProg);
-  const [route, setRoute] = useState<{ page: 'home' | 'lesson' | 'quiz' | 'progress' | 'talk' | 'shortcuts' | 'builder' | 'words' | 'dict'; n: number }>({ page: 'home', n: 1 });
+  const [route, setRoute] = useState<{ page: 'home' | 'lesson' | 'quiz' | 'progress' | 'talk' | 'call' | 'shortcuts' | 'builder' | 'words' | 'dict'; n: number }>({ page: 'home', n: 1 });
   const [attempt, setAttempt] = useState(0);
   const [ltab, setLtab] = useState<'learn' | 'words' | 'sent' | 'practice'>('learn');   // the four tabs of a lesson page
   const [mist, setMist] = useState<Q[]>(loadMist);
@@ -247,7 +248,7 @@ export default function LearnChinese() {
   const unlocked = (n: number) => n === 1 || !!prog[n - 1]?.passed || openL.includes(n);
   const unlockByHand = (n: number) => { if (!confirm(`Open Lesson ${n} now, without passing Lesson ${n - 1}?`)) return; const nx = [...new Set([...openL, n])]; setOpenL(nx); saveJ('learn-chinese-unlocked-v1', nx); };
   const lesson = lessons.find((l) => l.number === route.n) || lessons[0];
-  const go = (page: 'home' | 'lesson' | 'quiz' | 'progress' | 'talk' | 'shortcuts' | 'builder' | 'words' | 'dict', n = route.n) => { if (page === 'quiz') setAttempt((a) => a + 1); if (page === 'lesson' && (n !== route.n || route.page === 'home')) setLtab('learn'); setMode('lesson'); setPreset(undefined); setRoute({ page, n }); };
+  const go = (page: 'home' | 'lesson' | 'quiz' | 'progress' | 'talk' | 'call' | 'shortcuts' | 'builder' | 'words' | 'dict', n = route.n) => { if (page === 'quiz') setAttempt((a) => a + 1); if (page === 'lesson' && (n !== route.n || route.page === 'home')) setLtab('learn'); setMode('lesson'); setPreset(undefined); setRoute({ page, n }); };
 
   const finish = (n: number, pct: number, sec: Sec, missed: Q[], got: Q[]) => {
     const gotIds = new Set(got.map(qid));
@@ -461,6 +462,8 @@ export default function LearnChinese() {
           {ltab === 'practice' && <>
           <button onClick={() => go('quiz')} className="mt-2 w-full bg-[#e8552a] text-white font-bold rounded-lg py-3.5 text-base">{(() => { const r = loadJ<{ n: number; i: number; qs: unknown[] } | null>(rKey(lesson.number), null); return r && r.n === lesson.number && r.i > 0 && r.i < r.qs.length ? `Continue the quiz (question ${r.i + 1} of ${r.qs.length})` : 'Take the quiz'; })()}</button>
           {prog[lesson.number] && <div className="text-center text-sm text-neutral-600 mt-1">Best mark {prog[lesson.number].best}% · {prog[lesson.number].tries} {prog[lesson.number].tries === 1 ? 'try' : 'tries'} · {PASS}% opens the next lesson</div>}
+          <button onClick={() => go('call')} className="mt-3 w-full bg-green-600 text-white font-bold rounded-lg py-3.5 text-base inline-flex items-center justify-center gap-2"><Phone className="w-5 h-5" /> Call practice — just talk</button>
+          <div className="text-center text-sm text-neutral-600 mt-1">A phone call with a supplier using this lesson's words. No typing.</div>
           <H>Extra practice — ear, mouth, tones</H>
           <div className="grid sm:grid-cols-3 gap-2">
             {([['listen', 'Listening', 'Hear a sentence, type it', listenQs], ['speak', 'Speaking', 'Say it, the phone checks you', speakQs], ['tone', 'Tones', 'Pick the right tone', toneQs]] as [Mode, string, string, (l: Lesson) => Q[]][]).map(([m, nm, d, mk]) => (
@@ -473,6 +476,8 @@ export default function LearnChinese() {
           <div className="flex justify-center gap-4 mt-3 text-sm"><button onClick={() => go('dict')} className="underline">Dictionary</button><button onClick={() => go('shortcuts')} className="underline">Shortcuts</button></div>
         </>
       )}
+
+      {route.page === 'call' && lesson && <CallChinese key={lesson.number} lesson={lesson} lessons={lessons} onBack={() => go('lesson')} onAnswer={bump} />}
 
       {route.page === 'talk' && <TalkChinese lessons={lessons} level={Math.max(1, ...lessons.filter((l) => prog[l.number]).map((l) => l.number))} onBack={() => go('home')} onAnswer={bump} />}
 
