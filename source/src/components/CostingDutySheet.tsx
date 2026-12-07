@@ -565,7 +565,8 @@ export default function CostingDutySheet() {
   function commitEdit(id: string, field: string) {
     if (!editingCell || editingCell.id !== id || editingCell.field !== field) return;
     const isNumeric = ['qty', 'unit_price_cny', 'selling_price', 'charge_per_unit', 'ship_rate', 'ship_fixed'].includes(field);
-    const value = isNumeric ? parseFloat(editingValue.replace(/,/g, '')) || 0 : editingValue;
+    const raw = inputRef.current ? inputRef.current.value : editingValue;   // the box keeps its own text while typing (no re-draw of the whole sheet per key)
+    const value = isNumeric ? parseFloat(raw.replace(/,/g, '')) || 0 : raw;
     const current = records.find(r => r.id === id);
     if (field === 'ship_rate' || field === 'ship_fixed') {
       setEditingCell(null);
@@ -737,8 +738,8 @@ export default function CostingDutySheet() {
             type={opts.type || 'number'}
             step={opts.step}
             inputMode={opts.type === 'text' ? undefined : 'decimal'}
-            value={editingValue}
-            onChange={(e) => setEditingValue(e.target.value)}
+            key={r.id + field}
+            defaultValue={editingValue}
             className={`w-full h-full px-1 py-1 text-${align} border-2 border-blue-500 outline-none text-xs`}
             onBlur={() => commitEdit(r.id, field)}
             onKeyDown={(e) => handleKeyDown(e, r.id, field)}
