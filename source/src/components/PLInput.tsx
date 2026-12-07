@@ -26,6 +26,7 @@ interface PurchaseBill {
   po_number: string;
   supplier_name: string;
   items_count?: number;
+  items?: { name: string; qty: number; unit: string }[];
 }
 
 interface BillBatchGroup {
@@ -180,7 +181,7 @@ export default function PLInput() {
           id,
           suppliers (name)
         ),
-        purchase_bill_items (id)
+        purchase_bill_items (id, item_name, quantity_received, unit)
       `)
       .order('bill_date', { ascending: false })
       .order('id', { ascending: true }));
@@ -193,7 +194,7 @@ export default function PLInput() {
 
     const bills: PurchaseBill[] = (data || []).map((bill) => {
       const po = bill.purchase_orders as unknown as { id: string; suppliers: { name: string } };
-      const items = bill.purchase_bill_items as unknown as { id: string }[];
+      const items = bill.purchase_bill_items as unknown as { id: string; item_name: string | null; quantity_received: number | null; unit: string | null }[];
       return {
         id: bill.id,
         bill_date: bill.bill_date,
@@ -201,6 +202,7 @@ export default function PLInput() {
         po_number: bill.batch_number || '',
         supplier_name: po?.suppliers?.name || 'Unknown',
         items_count: items?.length || 0,
+        items: (items || []).map((i) => ({ name: i.item_name || 'Item', qty: Number(i.quantity_received) || 0, unit: i.unit || '' })),
       };
     });
 
@@ -941,6 +943,16 @@ export default function PLInput() {
                             <ChevronRight className="w-4 h-4 text-gray-400 group-hover:text-blue-500 transition-colors" />
                           </div>
                         </div>
+                        {(() => {
+                          const names = Array.from(new Set(group.bills.flatMap((b) => (b.items || []).map((i) => i.name))));
+                          if (!names.length) return null;
+                          return (
+                            <p className="text-xs text-gray-700 mt-2">
+                              <span className="font-semibold">Items:</span> {names.slice(0, 6).join(', ')}
+                              {names.length > 6 && ` +${names.length - 6} more`}
+                            </p>
+                          );
+                        })()}
                         {group.dateFrom && (
                           <p className="text-xs text-gray-400 mt-2 pl-13">
                             {new Date(group.dateFrom).toLocaleDateString()} — {new Date(group.dateTo).toLocaleDateString()}
@@ -1001,7 +1013,7 @@ export default function PLInput() {
                             return next;
                           });
                         }}
-                        className={`flex items-center gap-3 px-4 py-3 rounded-xl border transition-all ${
+                        className={`flex items-start gap-3 px-4 py-3 rounded-xl border transition-all ${
                           isImported
                             ? 'border-gray-200 bg-gray-50 opacity-60 cursor-not-allowed'
                             : isSelected
@@ -1031,6 +1043,16 @@ export default function PLInput() {
                             {new Date(bill.bill_date).toLocaleDateString()}
                             {bill.items_count ? ` · ${bill.items_count} item${bill.items_count !== 1 ? 's' : ''}` : ''}
                           </p>
+                          {(bill.items || []).length > 0 && (
+                            <ul className="mt-1.5 space-y-0.5">
+                              {(bill.items || []).map((it, k) => (
+                                <li key={k} className="flex justify-between gap-3 text-xs text-gray-800">
+                                  <span className="min-w-0 break-words">{it.name}</span>
+                                  <span className="flex-shrink-0 font-mono text-gray-600">{it.qty.toLocaleString()} {it.unit}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
                         </div>
                         {isImported && (
                           <span className="flex items-center gap-1 text-xs text-green-600 font-medium bg-green-100 px-2 py-0.5 rounded-full flex-shrink-0">
