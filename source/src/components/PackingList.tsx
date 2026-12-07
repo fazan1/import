@@ -54,6 +54,7 @@ export default function PackingList() {
   const [shipmentNos, setShipmentNos] = useState<string[]>([]);
   const [shipBills, setShipBills] = useState<{ id: string; bill_number: string; cnv_invoice_number: string | null; bill_date: string; batch_number: string | null; supplier_name: string }[]>([]);
   const [creatingFromBill, setCreatingFromBill] = useState<string | null>(null);
+  const [assignBatch, setAssignBatch] = useState('');   // batch / shipment to give a bill that has none, before making its packing list
   const creatingRef = useRef(false); // a double-click must not create the same packing list twice
   const [allBatches, setAllBatches] = useState<string[]>([]);
   const [activeBatch, setActiveBatch] = useState<string>('');
@@ -102,7 +103,7 @@ export default function PackingList() {
   async function loadShipmentsAndBills() {
     const [s, b] = await Promise.all([
       supabase.from('shipments').select('shipment_no').order('created_at', { ascending: false }),
-      supabase.from('purchase_bills').select('id, bill_number, cnv_invoice_number, bill_date, batch_number, purchase_orders(suppliers(name))').not('batch_number', 'is', null),
+      supabase.from('purchase_bills').select('id, bill_number, cnv_invoice_number, bill_date, batch_number, purchase_orders(suppliers(name))'),
     ]);
     setShipmentNos((s.data || []).map((x) => x.shipment_no));
     setShipBills(((b.data || []) as unknown as { id: string; bill_number: string; cnv_invoice_number: string | null; bill_date: string; batch_number: string | null; purchase_orders: { suppliers: { name: string } | null } | null }[])
@@ -167,10 +168,24 @@ export default function PackingList() {
   }
 
   // Tabs = every shipment + every batch that has packing list rows or PL Input records
-  const tabBatches = sortBatches(Array.from(new Set([...shipmentNos, ...allBatches, ...plInputRecords.map((p) => p.batch_number).filter((b): b is string => !!b)])));
+  const tabBatchesRaw = sortBatches(Array.from(new Set([...shipmentNos, ...allBatches, ...plInputRecords.map((p) => p.batch_number).filter((b): b is string => !!b), ...shipBills.map((x) => x.batch_number).filter((b): b is string => !!b)])));
+  // what each tab holds: packing lines, and work still to do (PL numbers / bills with no packing lines yet)
+  const billsWithPl = new Set(plInputRecords.map((p) => p.purchase_bill_id).filter(Boolean));
+  const plWithLines = new Set(items.map((i) => i.pl_input_id).filter(Boolean));
+  const tabInfo = (b: string) => ({
+    lines: items.filter((i) => i.batch_number === b).length,
+    todo: plInputRecords.filter((p) => p.batch_number === b && !plWithLines.has(p.id)).length + shipBills.filter((x) => x.batch_number === b && !billsWithPl.has(x.id)).length,
+  });
+  const tabMeta = new Map(tabBatchesRaw.map((b) => [b, tabInfo(b)] as const));
+  const hasWork = (b: string) => { const m = tabMeta.get(b); return !!m && (m.lines > 0 || m.todo > 0); };
+  // batches with something in them first, empty shipments last
+  const tabBatches = [...tabBatchesRaw.filter(hasWork), ...tabBatchesRaw.filter((b) => !hasWork(b))];
+  const noBatchBills = shipBills.filter((x) => !x.batch_number && !billsWithPl.has(x.id));
+  const showUnassigned = items.some((i) => !i.batch_number) || plInputRecords.some((p) => !p.batch_number) || noBatchBills.length > 0;
   useEffect(() => {
     if (loading) return;
-    setActiveBatch((prev) => (prev && (tabBatches.includes(prev) || prev === '__unassigned__') ? prev : tabBatches[0] || '__unassigned__'));
+    const first = tabBatches.find(hasWork) || (showUnassigned ? '__unassigned__' : tabBatches[0]) || '__unassigned__';
+    setActiveBatch((prev) => (prev && (tabBatches.includes(prev) || prev === '__unassigned__') ? prev : first));
   }, [loading, tabBatches.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function loadPlInputRecords() {
@@ -669,13 +684,19 @@ export default function PackingList() {
             className={`px-4 py-1.5 rounded-full text-sm font-semibold border transition-all ${
               activeBatch === b
                 ? 'bg-slate-900 text-white border-slate-900 shadow'
-                : 'bg-white text-gray-600 border-gray-300 hover:border-slate-900 hover:text-[#111111]'
+                : hasWork(b)
+                  ? 'bg-white text-gray-600 border-gray-300 hover:border-slate-900 hover:text-[#111111]'
+                  : 'bg-white text-gray-400 border-dashed border-gray-300 hover:border-gray-500'
             }`}
           >
             {shipmentNos.includes(b) ? b : `Batch ${b}`}
+            {(() => { const m = tabMeta.get(b); if (!m) return null;
+              if (m.lines > 0) return <span className="ml-1.5 font-normal opacity-80">· {m.lines} item{m.lines !== 1 ? 's' : ''}{m.todo > 0 ? ` · ${m.todo} to do` : ''}</span>;
+              if (m.todo > 0) return <span className={`ml-1.5 font-normal ${activeBatch === b ? 'opacity-80' : 'text-amber-600'}`}>· {m.todo} to do</span>;
+              return <span className="ml-1.5 font-normal">· empty</span>; })()}
           </button>
         ))}
-        {items.some((i) => !i.batch_number) && (
+        {showUnassigned && (
           <button
             onClick={() => { setActiveBatch('__unassigned__'); setSelectedPlNo(''); }}
             className={`px-4 py-1.5 rounded-full text-sm font-semibold border transition-all ${
@@ -684,7 +705,7 @@ export default function PackingList() {
                 : 'bg-white text-gray-500 border-gray-300 hover:border-gray-500'
             }`}
           >
-            Unassigned
+            Unassigned{noBatchBills.length > 0 ? ` · ${noBatchBills.length} bill${noBatchBills.length !== 1 ? 's' : ''} with no batch` : ''}
           </button>
         )}
         <button
@@ -696,6 +717,30 @@ export default function PackingList() {
           <ChevronDown className="w-3 h-3" />
         </button>
       </div>
+
+      {activeBatch === '__unassigned__' && noBatchBills.length > 0 && (
+        <div className="bg-amber-50 border border-amber-300 rounded-lg p-3">
+          <div className="text-sm font-semibold text-gray-900 mb-1">{noBatchBills.length} bill{noBatchBills.length !== 1 ? 's have' : ' has'} no batch number and no packing list yet</div>
+          <p className="text-xs text-gray-700 mb-2">Type or pick the shipment, then click a bill: it gets that batch number and its packing list is made from the bill items.</p>
+          <input type="text" list="pk-shipment-list" value={assignBatch} onChange={(e) => setAssignBatch(e.target.value)} placeholder="Batch / shipment number…" className="w-full sm:w-72 px-3 py-2 mb-2 text-sm border border-gray-300 rounded-lg bg-white" />
+          <datalist id="pk-shipment-list">{shipmentNos.map((n) => <option key={n} value={n} />)}</datalist>
+          <div className="flex flex-wrap gap-2">
+            {noBatchBills.map((b) => (
+              <button key={b.id} disabled={creatingFromBill === b.id} onClick={async () => {
+                const batch = assignBatch.trim();
+                if (!batch) { alert('Type the batch / shipment number first.'); return; }
+                const { error } = await supabase.from('purchase_bills').update({ batch_number: batch }).eq('id', b.id);
+                if (error) { alert('Could not put the batch number on the bill: ' + error.message); return; }
+                await createPlFromBill({ ...b, batch_number: batch });
+              }} className="flex items-center gap-1.5 px-2.5 py-1 text-sm bg-white border border-amber-400 rounded hover:bg-amber-100 disabled:opacity-50">
+                <span className="font-medium">{b.cnv_invoice_number || b.bill_number}</span>
+                <span className="text-xs text-gray-500">{b.supplier_name}</span>
+                <Plus className="w-3 h-3" />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {billsWithoutPl.length > 0 && (
         <div className="bg-teal-50 border border-blue-200 rounded-lg p-3">
