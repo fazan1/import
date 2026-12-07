@@ -1,3 +1,4 @@
+import { NEW_SHIPMENT, resolveShipmentChoice } from '../lib/autoShipment';
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { moveToRecycleBin } from '../lib/recycleBin';
@@ -93,7 +94,7 @@ export default function PLInput() {
   const [addFormSelectedBatch, setAddFormSelectedBatch] = useState<BillBatchGroup | null>(null);
   const [selectedBillIds, setSelectedBillIds] = useState<Set<string>>(new Set());
   const [shipperName, setShipperName] = useState('');
-  const [assignBatch, setAssignBatch] = useState('');   // bills with no batch number: the batch / shipment to put them in at import
+  const [assignBatch, setAssignBatch] = useState(NEW_SHIPMENT);   // bills with no batch number: the batch / shipment to put them in at import
   const [showManualForm, setShowManualForm] = useState(false);
   const [showBatchHistory, setShowBatchHistory] = useState(false);
   const [manualEntry, setManualEntry] = useState({
@@ -223,7 +224,10 @@ export default function PLInput() {
     // a bill that is already in PL Input is never imported again
     const billsToAdd = availableBills.filter((b) => selectedBillIds.has(b.id) && !importedBillIds.has(b.id));
     if (billsToAdd.length === 0) { alert('These bills are already in PL Input.'); return; }
-    const assign = addFormSelectedBatch.canonicalBatch ? '' : assignBatch.trim();
+    let assign = '';
+    if (!addFormSelectedBatch.canonicalBatch) {
+      try { assign = await resolveShipmentChoice(assignBatch); } catch (e) { alert((e as Error).message); return; }
+    }
     const targetBatch = addFormSelectedBatch.canonicalBatch || assign;
     if (assign) {
       // write the batch on the bills too, so Bills, Packing List, Costing and the reports all agree
@@ -323,7 +327,7 @@ export default function PLInput() {
     setAddFormSelectedBatch(null);
     setSelectedBillIds(new Set());
     setShipperName('');
-    setAssignBatch('');
+    setAssignBatch(NEW_SHIPMENT);
   }
 
   async function addManualEntry() {
@@ -1086,16 +1090,13 @@ export default function PLInput() {
 
                   {!addFormSelectedBatch.canonicalBatch && (
                     <div className="mt-4 p-3 rounded-lg border border-amber-300 bg-amber-50">
-                      <label className="block text-sm font-semibold text-gray-900 mb-1">Batch / shipment for these bills</label>
-                      <input
-                        type="text"
-                        list="pl-shipment-list"
-                        value={assignBatch}
-                        onChange={(e) => setAssignBatch(e.target.value)}
-                        placeholder="Type or pick the shipment number…"
-                        className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white"
-                      />
-                      <p className="text-xs text-gray-700 mt-1">These bills have no batch number. Give one here and it is saved on the bills as well, so Packing List and Costing find them. Leave it empty to import them as Unassigned.</p>
+                      <label className="block text-sm font-semibold text-gray-900 mb-1">Shipment for these bills</label>
+                      <select value={assignBatch} onChange={(e) => setAssignBatch(e.target.value)} className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white">
+                        <option value={NEW_SHIPMENT}>New shipment — number given automatically</option>
+                        {shipmentNos.map((n) => <option key={n} value={n}>{n}</option>)}
+                        <option value="">No shipment yet (Unassigned)</option>
+                      </select>
+                      <p className="text-xs text-gray-700 mt-1">Nothing to type: the shipment number is made for you and saved on the bills, the packing list and Costing.</p>
                     </div>
                   )}
 
@@ -1117,7 +1118,7 @@ export default function PLInput() {
                     <div className="flex items-center gap-2 p-3 bg-teal-50 rounded-lg border border-blue-200">
                       <AlertCircle className="w-4 h-4 text-teal-700 flex-shrink-0" />
                       <p className="text-xs text-teal-700">
-                        {selectedBillIds.size} bill{selectedBillIds.size !== 1 ? 's' : ''} will be imported {addFormSelectedBatch.canonicalBatch || assignBatch.trim() ? `as Batch ${addFormSelectedBatch.canonicalBatch || assignBatch.trim()}` : 'as Unassigned (no batch number)'}
+                        {selectedBillIds.size} bill{selectedBillIds.size !== 1 ? 's' : ''} will be imported {addFormSelectedBatch.canonicalBatch ? `as Batch ${addFormSelectedBatch.canonicalBatch}` : assignBatch === NEW_SHIPMENT ? 'into a new shipment (automatic number)' : assignBatch ? `into ${assignBatch}` : 'as Unassigned (no shipment)'}
                       </p>
                     </div>
                   )}

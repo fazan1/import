@@ -697,17 +697,12 @@ export default function PurchaseBillPage({ purchaseOrderId, onBack }: Props) {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Batch Number</label>
-                <input
-                  type="text"
-                  value={batchNumber}
-                  onChange={(e) => setBatchNumber(e.target.value)}
-                  list="bill-shipment-list"
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
-                  placeholder="Shipment number, e.g. LCL-2611-03"
-                />
-                <datalist id="bill-shipment-list">{shipmentNos.map((n) => <option key={n} value={n} />)}</datalist>
-                {!batchNumber.trim() && <p className="text-xs text-amber-700 mt-1">No batch number: this bill will sit under "No batch number" in PL Input.</p>}
+                <label className="block text-sm font-medium text-gray-700 mb-1">Shipment</label>
+                <select value={batchNumber} onChange={(e) => setBatchNumber(e.target.value)} className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-teal-500 focus:border-teal-500">
+                  <option value="">Automatic — given when it is shipped</option>
+                  {batchNumber && !shipmentNos.includes(batchNumber) && <option value={batchNumber}>{batchNumber}</option>}
+                  {shipmentNos.map((n) => <option key={n} value={n}>{n}</option>)}
+                </select>
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Bill Date</label>
