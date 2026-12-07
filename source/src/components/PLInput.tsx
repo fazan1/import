@@ -160,6 +160,7 @@ export default function PLInput() {
     setAllBatches(sorted);
 
     setActiveBatch((prev) => {
+      if (prev === '__all__') return prev;
       if (prev && prev !== '__unassigned__') {
         // Check if prev matches any canonical batch
         const stillExists = sorted.some((s) => batchesAreSame(s, prev));
@@ -333,7 +334,7 @@ export default function PLInput() {
       supplier_name: manualEntry.supplier_name,
       shipper_name: manualEntry.shipper_name,
       packing_list_no: nextManualNumber,
-      batch_number: activeBatch === '__unassigned__' ? null : activeBatch,
+      batch_number: activeBatch === '__unassigned__' || activeBatch === '__all__' ? null : activeBatch,
       expected: false,
       received: false,
       entered_in_register: false,
@@ -507,6 +508,7 @@ export default function PLInput() {
 
   // Filter records by active batch — treat "02" and "2" as same
   const batchRecords = records.filter((r) => {
+    if (activeBatch === '__all__') return true;
     if (activeBatch === '__unassigned__') return !r.batch_number;
     if (!r.batch_number) return false;
     return batchesAreSame(r.batch_number, activeBatch);
@@ -654,6 +656,16 @@ export default function PLInput() {
       {/* Batch Selector */}
       <div className="flex items-center gap-2 flex-wrap">
         <span className="text-sm font-medium text-gray-500">Batch:</span>
+        <button
+          onClick={() => setActiveBatch('__all__')}
+          className={`px-4 py-1.5 rounded-full text-sm font-semibold border transition-all ${
+            activeBatch === '__all__'
+              ? 'bg-slate-900 text-white border-slate-900 shadow'
+              : 'bg-white text-gray-600 border-gray-300 hover:border-slate-900 hover:text-[#111111]'
+          }`}
+        >
+          All ({records.length})
+        </button>
         {allBatches.map((b) => (
           <button
             key={b}
@@ -1322,7 +1334,7 @@ export default function PLInput() {
                 <tr>
                   <td colSpan={10} className="px-4 py-12 text-center text-gray-500">
                     <Package className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-                    <p>No PL Input records found for Batch {activeBatch === '__unassigned__' ? '(Unassigned)' : activeBatch}</p>
+                    <p>{activeBatch === '__all__' ? 'No PL Input records found' : `No PL Input records found for Batch ${activeBatch === '__unassigned__' ? '(Unassigned)' : activeBatch}`}</p>
                     <p className="text-sm text-gray-400 mt-1">Add records from purchase bills to track shipments</p>
                   </td>
                 </tr>
