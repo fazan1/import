@@ -196,6 +196,7 @@ export default function CnReports() {
         num: [false, false, false, false, false, false, true],
         rows: list.map((s) => [s.no, s.mode, s.forwarder, dmy(s.created), dmy(s.eta), s.status, s.charges ? n0(s.charges) : '']),
         total: ['TOTAL', `${list.length} shipments`, '', '', '', '', n0(list.reduce((t, s) => t + s.charges, 0))],
+        link: (i) => (list[i].no ? () => { setSearch(''); setMode(''); goBatch(list[i].no)(); } : null),   // a shipment's bills = the bills carrying its number as batch
       };
     }
     if (tab === 'freight') {
