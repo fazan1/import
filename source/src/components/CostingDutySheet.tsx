@@ -255,6 +255,17 @@ export default function CostingDutySheet() {
     else setChargeCols(true);
   }
 
+  // First open: do not land on an empty batch (a shipment with no packing list and no costing yet)
+  const pickedRef = useRef(false);
+  useEffect(() => {
+    if (loading || pickedRef.current || allBatches.length === 0) return;
+    pickedRef.current = true;
+    const has = (b: string) => records.some(r => (r.batch_number || '') === b) || packingItems.some(i => (i.batch_number || '') === b);
+    if (activeBatch && has(activeBatch)) return;
+    const first = allBatches.find(has);
+    if (first) setActiveBatch(first);
+  }, [loading]);
+
   async function loadData() {
     setLoading(true);
     await Promise.all([checkChargeColumns(), loadRecords(), loadPackingItems()]);
@@ -700,6 +711,8 @@ export default function CostingDutySheet() {
     const plItems = packingItems.filter(i => (i.batch_number || '') === b);
     return { batch: b, costingCount: br.length, plItemCount: plItems.length };
   });
+  // Batches with something in them first; empty ones (shipment made, no packing list yet) last and greyed
+  const batchPills = [...batchSummary.filter(b => b.costingCount + b.plItemCount > 0), ...batchSummary.filter(b => b.costingCount + b.plItemCount === 0)];
 
   if (loading) {
     return (
@@ -803,19 +816,26 @@ export default function CostingDutySheet() {
       {/* Batch Selector */}
       <div className="flex items-center gap-2 flex-wrap">
         <span className="text-sm font-medium text-gray-500">Batch:</span>
-        {allBatches.map(b => (
-          <button
-            key={b}
-            onClick={() => setActiveBatch(b)}
-            className={`px-4 py-1.5 rounded-full text-sm font-semibold border transition-all ${
-              activeBatch === b
-                ? 'bg-slate-900 text-white border-slate-900 shadow'
-                : 'bg-white text-gray-600 border-gray-300 hover:border-slate-900 hover:text-[#111111]'
-            }`}
-          >
-            Batch {b}
-          </button>
-        ))}
+        {batchPills.map(({ batch: b, costingCount, plItemCount }) => {
+          const empty = costingCount + plItemCount === 0;
+          const tag = costingCount > 0 ? `${costingCount} item${costingCount === 1 ? '' : 's'}` : plItemCount > 0 ? `${plItemCount} to import` : 'empty';
+          return (
+            <button
+              key={b}
+              onClick={() => setActiveBatch(b)}
+              title={empty ? 'No packing list and no costing for this shipment yet' : costingCount > 0 ? `${costingCount} costing lines` : `${plItemCount} packing list items waiting — press Import from PL`}
+              className={`px-4 py-1.5 rounded-full text-sm font-semibold border transition-all ${
+                activeBatch === b
+                  ? 'bg-slate-900 text-white border-slate-900 shadow'
+                  : empty
+                  ? 'bg-transparent text-gray-400 border-dashed border-gray-300 hover:border-gray-500'
+                  : 'bg-white text-gray-600 border-gray-300 hover:border-slate-900 hover:text-[#111111]'
+              }`}
+            >
+              Batch {b} <span className={`ml-1 text-xs font-normal ${activeBatch === b ? 'text-gray-300' : costingCount === 0 && plItemCount > 0 ? 'text-amber-700' : 'text-gray-400'}`}>· {tag}</span>
+            </button>
+          );
+        })}
         <button
           onClick={() => setShowBatchHistory(true)}
           className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-gray-600 bg-white border border-gray-300 rounded-full hover:bg-gray-50 hover:border-gray-400 transition-colors"
