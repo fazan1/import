@@ -12,3 +12,9 @@ export function companyFor(book?: string | null): Company {
   const b = book || (getBook() === BOOK_BRO ? BOOK_BRO : writeBook());
   return b === BOOK_BRO ? BLINE : HDR;
 }
+
+/** Purchase Order / Purchase Bill prints (owner, v285): a shop-book document goes to the supplier as HDR & CO, with no address line. */
+export function purchasePrintCompany(book?: string | null): Company {
+  const b = book || (getBook() === BOOK_BRO ? BOOK_BRO : writeBook());
+  return b === BOOK_BRO ? { ...HDR, address: '', phone: '' } : HDR;
+}

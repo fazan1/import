@@ -139,7 +139,7 @@ export default function PurchaseBillPrint({
             <div className="text-center mb-4">
               <div className="text-lg font-medium">&lt;&lt; PURCHASE BILL &gt;&gt;</div>
               <div className="text-2xl font-bold">{companyName}</div>
-              <div className="text-sm">{companyAddress}</div>
+              {companyAddress && <div className="text-sm">{companyAddress}</div>}
             </div>
 
             <div className="border border-black mb-0">

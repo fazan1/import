@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { X, Printer, FileDown } from 'lucide-react';
 import { saveAsPdf } from '../lib/pdfUtils';
 import { supabase } from '../lib/supabase';
-import { companyFor } from '../lib/company';
+import { purchasePrintCompany } from '../lib/company';
 
 interface POItem {
   id: string;
@@ -95,7 +95,7 @@ export default function PurchaseOrderPrint({ orderId, onClose }: PurchaseOrderPr
     );
   }
 
-  const company = companyFor(order.book);
+  const company = purchasePrintCompany(order.book);
   const currency = order.suppliers?.currency || 'CNY';
   const items = order.purchase_order_items || [];
   const totalQty = items.reduce((s, i) => s + Number(i.quantity), 0);
@@ -143,7 +143,7 @@ export default function PurchaseOrderPrint({ orderId, onClose }: PurchaseOrderPr
           <div className="flex items-start justify-between">
             <div>
               <p className="text-lg font-bold text-gray-900">{company.name}</p>
-              <p className="text-gray-500 text-xs mb-2">{company.address}</p>
+              {company.address && <p className="text-gray-500 text-xs mb-2">{company.address}</p>}
               <h1 className="text-3xl font-bold text-gray-900 tracking-tight">PURCHASE ORDER</h1>
               <p className="text-gray-500 mt-1 text-sm">CN Portal — Internal Document</p>
             </div>
