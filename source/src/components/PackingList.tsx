@@ -746,8 +746,8 @@ export default function PackingList() {
 
       {activeBatch === '__unassigned__' && showUnassigned && (
         <div className="bg-amber-50 border border-amber-300 rounded-lg p-3">
-          <div className="text-sm font-semibold text-gray-900 mb-1">These have no shipment yet</div>
-          <p className="text-xs text-gray-700 mb-2">Nothing to type — the shipment number is made automatically.</p>
+          <div className="text-sm font-semibold text-gray-900 mb-1">Unassigned = packing lists that are not in any shipment yet</div>
+          <p className="text-xs text-gray-700 mb-2">{unassignedLineIds.length} line{unassignedLineIds.length !== 1 ? 's' : ''} and {unassignedPlIds.length} PL number{unassignedPlIds.length !== 1 ? 's' : ''} below have no shipment. Choose where they go (an existing shipment, or a new one — the number is made for you), then press the orange button. Everything else on this page works as before.</p>
           <div className="flex flex-wrap items-center gap-2 mb-2">
             <select value={assignBatch} onChange={(e) => setAssignBatch(e.target.value)} className="px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white">
               <option value={NEW_SHIPMENT}>New shipment — number given automatically</option>
@@ -755,7 +755,7 @@ export default function PackingList() {
             </select>
             {(unassignedPlIds.length > 0 || unassignedLineIds.length > 0) && (
               <button disabled={movingAll} onClick={moveAllUnassigned} className="px-3 py-2 text-sm font-semibold text-white bg-[#e8552a] rounded-lg disabled:opacity-50">
-                {movingAll ? 'Working…' : 'Put everything here into this shipment'}
+                {movingAll ? 'Working…' : assignBatch === NEW_SHIPMENT ? 'Move these into a NEW shipment' : `Move these into ${assignBatch}`}
               </button>
             )}
           </div>
