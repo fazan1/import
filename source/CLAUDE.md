@@ -7,7 +7,7 @@ Owner: Fazeem (not a developer). He wants exact copy-paste SQL and files, not de
 
 ## How to build and deliver (always do this)
 1. `npx tsc -b && npx vite build --assetsDir .`  → produces dist/ with index.html, index-*.js, index-*.css + the public/ pages (trade-finder.html, glove-*.html). Also copy source/api/assistant.cjs to /api/assistant.js AND source/api/backup.cjs to /api/backup.js AND source/api/chinese.cjs to /api/chinese.js at the repo root (Vercel functions: guide-page ask box; nightly backup; Learn Chinese Talk).
-2. Bump the version in src/App.tsx: `{APP_TITLE} / VNN` and `">vNN<` (version on the Sign out button) (current: V288)
+2. Bump the version in src/App.tsx: `{APP_TITLE} / VNN` and `">vNN<` (version on the Sign out button) (current: V289)
 3. Zip: site-flat-vNN.zip (the 3 files inside dist/) and source-full-vNN.zip (src, index.html, package.json, vite.config.ts, tsconfig*.json, postcss.config.js, tailwind.config.js)
 4. He uploads the 3 flat files to the TOP LEVEL of the GitHub repo (replace), Vercel deploys. Header shows VNN.
 5. Any database change goes in a separate .sql file for Supabase SQL Editor. Always: safe to re-run, nothing deleted, say it must run on the MAIN project only, and test on a local Postgres first (su postgres … pg_ctl, see history).
@@ -241,6 +241,7 @@ charity-setup, bulk-import-admin-only, item-charges-costing. Applied 14 Oct 2026
   v229 NG print headers darker/bolder (title, sub line, section titles, table head).
   v230 all NG prints bigger + black (ngPrint 15.5px body / 15px tables / 28px title; order PI/PO print the same sizes, A4 landscape).
   v231 NG prints fit a phone page: Items print = 7 columns (Item, China ₦, Duty ₦, Landed ₦, Selling ₦, Margin, Stock), Stock print = 6; print cells may wrap (no nowrap) so the browser does not shrink the page.
+  v289 BLINE SHOP in working order (owner: 'bline shop also put in order'): the shop menu already follows v287 (same list filtered by SHOP_MODULES); shop Home quick buttons now New PO, Bills, PL Input, Packing list, Shipping, Costing, Pay supplier, Reports.
   v288 PL Input 'All (N)' batch pill (owner: 'not showing all at once'): activeBatch '__all__' lists every batch + unassigned rows together (newest date first; the Batch column tells them apart); tiles/filters count all; Add Manual there goes to Unassigned.
   v287 CN Portal menu in WORKING ORDER (owner: 'put in order'): PO, Bills, PL Input, Packing List, Shipping, Costing & Duty, Shipment History, Batch Invoice, Outstanding Pay, Investor Ledger, Product Ref, CN Reports (App.tsx cnPortalSubMenuItems + modules.ts list; same order as the User Manual's 'one shipment').
   v286 PL Input 'Add from Bill' dialog shows the ITEMS (owner: 'only batch number, confusing'): bills load purchase_bill_items (id, item_name, quantity_received, unit); each batch card has an 'Items: …' line (first 6 names) and each bill row lists its items with quantity.

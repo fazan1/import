@@ -106,9 +106,11 @@ export default function CnHome({ name, onNavigate }: { name?: string | null; onN
   const actions = [
     { label: 'New PO', icon: ClipboardList, view: 'purchase-orders' },
     { label: 'Bills', icon: Receipt, view: 'purchase-bills' },
-    { label: 'Pay supplier', icon: DollarSign, view: 'outstanding-payments' },
+    { label: 'PL Input', icon: ListChecks, view: 'pl-input' },
     { label: 'Packing list', icon: Package, view: 'packing-list' },
     { label: 'Shipping', icon: Container, view: 'shipping' },
+    { label: 'Costing', icon: BarChart3, view: 'costing-duty' },
+    { label: 'Pay supplier', icon: DollarSign, view: 'outstanding-payments' },
     { label: 'Reports', icon: BarChart3, view: 'cn-reports' },
   ];
   const toneCls: Record<string, string> = { rose: 'bg-rose-400', amber: 'bg-amber-400', sky: 'bg-sky-400', violet: 'bg-violet-400' };
