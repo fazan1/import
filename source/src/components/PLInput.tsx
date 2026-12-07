@@ -93,6 +93,7 @@ export default function PLInput() {
   const [addFormSelectedBatch, setAddFormSelectedBatch] = useState<BillBatchGroup | null>(null);
   const [selectedBillIds, setSelectedBillIds] = useState<Set<string>>(new Set());
   const [shipperName, setShipperName] = useState('');
+  const [assignBatch, setAssignBatch] = useState('');   // bills with no batch number: the batch / shipment to put them in at import
   const [showManualForm, setShowManualForm] = useState(false);
   const [showBatchHistory, setShowBatchHistory] = useState(false);
   const [manualEntry, setManualEntry] = useState({
@@ -222,7 +223,13 @@ export default function PLInput() {
     // a bill that is already in PL Input is never imported again
     const billsToAdd = availableBills.filter((b) => selectedBillIds.has(b.id) && !importedBillIds.has(b.id));
     if (billsToAdd.length === 0) { alert('These bills are already in PL Input.'); return; }
-    const targetBatch = addFormSelectedBatch.canonicalBatch;
+    const assign = addFormSelectedBatch.canonicalBatch ? '' : assignBatch.trim();
+    const targetBatch = addFormSelectedBatch.canonicalBatch || assign;
+    if (assign) {
+      // write the batch on the bills too, so Bills, Packing List, Costing and the reports all agree
+      const { error: bErr } = await supabase.from('purchase_bills').update({ batch_number: assign }).in('id', billsToAdd.map((b) => b.id));
+      if (bErr) { alert('Could not put the batch number on the bills: ' + bErr.message); return; }
+    }
 
     // Next number after the HIGHEST existing PL number in THIS batch (counting them gave a duplicate number after a delete)
     const existingInBatch = records
@@ -235,7 +242,7 @@ export default function PLInput() {
       supplier_name: bill.supplier_name,
       shipper_name: shipperName,
       packing_list_no: String(existingInBatch + idx + 1),
-      batch_number: bill.batch_number || null,
+      batch_number: bill.batch_number || assign || null,
       expected: false,
       received: false,
       entered_in_register: false,
@@ -316,6 +323,7 @@ export default function PLInput() {
     setAddFormSelectedBatch(null);
     setSelectedBillIds(new Set());
     setShipperName('');
+    setAssignBatch('');
   }
 
   async function addManualEntry() {
@@ -1076,6 +1084,21 @@ export default function PLInput() {
                     );
                   })}
 
+                  {!addFormSelectedBatch.canonicalBatch && (
+                    <div className="mt-4 p-3 rounded-lg border border-amber-300 bg-amber-50">
+                      <label className="block text-sm font-semibold text-gray-900 mb-1">Batch / shipment for these bills</label>
+                      <input
+                        type="text"
+                        list="pl-shipment-list"
+                        value={assignBatch}
+                        onChange={(e) => setAssignBatch(e.target.value)}
+                        placeholder="Type or pick the shipment number…"
+                        className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white"
+                      />
+                      <p className="text-xs text-gray-700 mt-1">These bills have no batch number. Give one here and it is saved on the bills as well, so Packing List and Costing find them. Leave it empty to import them as Unassigned.</p>
+                    </div>
+                  )}
+
                   {/* Shipper name field */}
                   <div className="mt-4 pt-4 border-t border-gray-100">
                     <label className="block text-sm font-medium text-gray-700 mb-1.5">
@@ -1094,7 +1117,7 @@ export default function PLInput() {
                     <div className="flex items-center gap-2 p-3 bg-teal-50 rounded-lg border border-blue-200">
                       <AlertCircle className="w-4 h-4 text-teal-700 flex-shrink-0" />
                       <p className="text-xs text-teal-700">
-                        {selectedBillIds.size} bill{selectedBillIds.size !== 1 ? 's' : ''} will be imported as Batch {addFormSelectedBatch.canonicalBatch}
+                        {selectedBillIds.size} bill{selectedBillIds.size !== 1 ? 's' : ''} will be imported {addFormSelectedBatch.canonicalBatch || assignBatch.trim() ? `as Batch ${addFormSelectedBatch.canonicalBatch || assignBatch.trim()}` : 'as Unassigned (no batch number)'}
                       </p>
                     </div>
                   )}

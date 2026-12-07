@@ -96,6 +96,11 @@ export default function PurchaseBillPage({ purchaseOrderId, onBack }: Props) {
   const [billNumber, setBillNumber] = useState('');
   const [cnvInvoiceNumber, setCnvInvoiceNumber] = useState('');
   const [batchNumber, setBatchNumber] = useState('');
+  const [shipmentNos, setShipmentNos] = useState<string[]>([]);   // this book's shipments, offered in the Batch Number box
+  useEffect(() => {
+    supabase.from('shipments').select('shipment_no').order('created_at', { ascending: false })
+      .then(({ data }) => setShipmentNos(((data || []) as { shipment_no: string }[]).map((r) => r.shipment_no).filter(Boolean)));
+  }, []);
   const [billDate, setBillDate] = useState(localToday());
   const [dueDate, setDueDate] = useState('');
   const [exchangeRate, setExchangeRate] = useState('1');
@@ -697,9 +702,12 @@ export default function PurchaseBillPage({ purchaseOrderId, onBack }: Props) {
                   type="text"
                   value={batchNumber}
                   onChange={(e) => setBatchNumber(e.target.value)}
+                  list="bill-shipment-list"
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
-                  placeholder="BATCH-2024-001"
+                  placeholder="Shipment number, e.g. LCL-2611-03"
                 />
+                <datalist id="bill-shipment-list">{shipmentNos.map((n) => <option key={n} value={n} />)}</datalist>
+                {!batchNumber.trim() && <p className="text-xs text-amber-700 mt-1">No batch number: this bill will sit under "No batch number" in PL Input.</p>}
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Bill Date</label>
