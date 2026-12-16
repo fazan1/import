@@ -406,6 +406,35 @@ export default function PurchaseOrders({ preselectedSOItems, preselectedSOId, on
     if (price) setItems((prev) => prev.map((it, i) => (i === index ? { ...it, unit_price_cny: price } : it)));
   }
 
+  // "+ New product": the Items master form, opened right here; the saved product goes onto the PO as a line
+  const [newProd, setNewProd] = useState<{ item_name: string; sku: string; unit: string; purchase_price: string; sales_price: string } | null>(null);
+  const [savingProd, setSavingProd] = useState(false);
+  async function saveNewProduct() {
+    if (!newProd || !newProd.item_name.trim() || savingProd) return;
+    const name = newProd.item_name.trim();
+    if (allItems.some((i) => i.item_name.trim().toLowerCase() === name.toLowerCase())) { alert('"' + name + '" is already in Items — just search it in the item box.'); return; }
+    setSavingProd(true);
+    const { data, error } = await supabase.from('items').insert({
+      item_name: name, sku: newProd.sku.trim() || null, unit: newProd.unit.trim() || 'Piece', purchase_price: parseFloat(newProd.purchase_price) || 0, purchase_currency: 'CNY',
+      sales_price: parseFloat(newProd.sales_price) || 0, sales_currency: 'LKR', updated_at: new Date().toISOString(),
+    }).select('id, item_name, sku, unit, purchase_price, purchase_currency').single();
+    setSavingProd(false);
+    if (error || !data) { alert('Could not save the product: ' + (error?.message || 'unknown error')); return; }
+    const rec = data as ItemRecord;
+    setAllItems((prev) => [...prev, rec].sort((a, b) => a.item_name.localeCompare(b.item_name)));
+    // put it on the first empty line, or on a new line
+    const line = { item_name: rec.item_name, item_id: rec.id, quantity: '', unit_price_cny: String(rec.purchase_price || ''), unit: rec.unit, weight_kg: '', cbm: '' };
+    const empty = items.findIndex((it) => !it.item_name.trim());
+    if (empty >= 0) {
+      setItems(items.map((it, i) => (i === empty ? { ...it, ...line, quantity: it.quantity } : it)));
+      setSearchTerms(items.map((_, i) => (i === empty ? rec.item_name : searchTerms[i] || '')));
+    } else {
+      setItems([...items, line]);
+      setSearchTerms([...items.map((_, i) => searchTerms[i] || ''), rec.item_name]);
+    }
+    setNewProd(null);
+  }
+
   function handleItemSearch(index: number, value: string) {
     const newSearchTerms = [...searchTerms];
     newSearchTerms[index] = value;
@@ -1125,12 +1154,18 @@ export default function PurchaseOrders({ preselectedSOItems, preselectedSOId, on
           <div className="mb-4">
             <div className="flex items-center justify-between mb-2">
               <label className="text-sm font-medium text-gray-700">Items Ordered</label>
-              <button
-                onClick={addItem}
-                className="text-sm text-teal-600 hover:text-teal-700 font-medium"
-              >
-                + Add Item
-              </button>
+              <div className="flex items-center gap-3">
+                <button type="button" onClick={() => setNewProd({ item_name: '', sku: '', unit: 'Piece', purchase_price: '', sales_price: '' })}
+                  className="px-3 py-1.5 text-sm font-semibold text-white bg-[#e8552a] rounded-lg">
+                  + New product
+                </button>
+                <button
+                  onClick={addItem}
+                  className="text-sm text-teal-600 hover:text-teal-700 font-medium"
+                >
+                  + Add line
+                </button>
+              </div>
             </div>
 
             <div className="space-y-2">
@@ -1492,6 +1527,43 @@ export default function PurchaseOrders({ preselectedSOItems, preselectedSOId, on
           </div>
         );
       })()}
+      {newProd && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl shadow-xl p-5 w-full max-w-md">
+            <h3 className="text-lg font-semibold text-gray-900">New product</h3>
+            <p className="text-xs text-gray-500 mb-4">Saved in Masters → Items and added to this PO.</p>
+            <div className="space-y-3">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Product name</label>
+                <input autoFocus type="text" value={newProd.item_name} onChange={(e) => setNewProd({ ...newProd, item_name: e.target.value })} className="w-full px-3 py-2 border border-gray-300 rounded-lg" />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">SKU / code (optional)</label>
+                  <input type="text" value={newProd.sku} onChange={(e) => setNewProd({ ...newProd, sku: e.target.value })} className="w-full px-3 py-2 border border-gray-300 rounded-lg" />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Unit</label>
+                  <input type="text" list="po-unit-list" value={newProd.unit} onChange={(e) => setNewProd({ ...newProd, unit: e.target.value })} className="w-full px-3 py-2 border border-gray-300 rounded-lg" />
+                  <datalist id="po-unit-list">{[...new Set(['Piece', 'PCS', 'Pair', 'Set', 'Box', 'Carton', 'KG', 'Meter', 'Roll', ...allItems.map((i) => i.unit).filter(Boolean)])].map((u) => <option key={u} value={u} />)}</datalist>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Buying price (CNY)</label>
+                  <input type="number" step="0.01" value={newProd.purchase_price} onChange={(e) => setNewProd({ ...newProd, purchase_price: e.target.value })} className="w-full px-3 py-2 border border-gray-300 rounded-lg" />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Selling price (LKR, optional)</label>
+                  <input type="number" step="0.01" value={newProd.sales_price} onChange={(e) => setNewProd({ ...newProd, sales_price: e.target.value })} className="w-full px-3 py-2 border border-gray-300 rounded-lg" />
+                </div>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 mt-5">
+              <button type="button" onClick={() => setNewProd(null)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg">Cancel</button>
+              <button type="button" disabled={!newProd.item_name.trim() || savingProd} onClick={saveNewProduct} className="px-4 py-2 font-semibold text-white bg-[#e8552a] rounded-lg disabled:opacity-50">{savingProd ? 'Saving…' : 'Save and add to PO'}</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
