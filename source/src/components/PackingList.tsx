@@ -1,5 +1,5 @@
 import { NEW_SHIPMENT, resolveShipmentChoice, setBillsShipment } from '../lib/autoShipment';
-import { useEffect, useState, useRef } from 'react';
+import { Fragment, useEffect, useState, useRef } from 'react';
 import { supabase } from '../lib/supabase';
 import { fetchAllPages } from '../lib/fetchAll';
 import ChangeHistory from './ChangeHistory';
@@ -666,6 +666,23 @@ export default function PackingList() {
     };
   });
 
+  const billLabel = (b: { bill_number: string; cnv_invoice_number: string | null; bill_date: string }) => b.cnv_invoice_number || b.bill_number || b.bill_date || '—';
+  // who / which bill each packing list number belongs to (shown as a heading above its lines)
+  const groupInfo = (item: PackingListItem) => {
+    const pl = (item.pl_input_id && plInputRecords.find((r) => r.id === item.pl_input_id))
+      || plInputRecords.find((r) => (r.batch_number || '') === (item.batch_number || '') && r.packing_list_no === item.packing_list_no);
+    const bill = pl && pl.purchase_bill_id ? shipBills.find((x) => x.id === pl.purchase_bill_id) : undefined;
+    const rows = filteredItems.filter((i) => i.packing_list_no === item.packing_list_no);
+    return {
+      supplier: (pl && pl.supplier_name) || '',
+      bill: bill ? billLabel(bill) : '',
+      lines: rows.length,
+      pkgs: item.no_of_pkgs || 0,
+      kg: rows.reduce((t, i) => t + (i.weight_kg || 0), 0),
+      cbm: rows.reduce((t, i) => t + (i.cbm || 0), 0),
+    };
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -811,54 +828,43 @@ export default function PackingList() {
         </div>
       )}
 
-      {billsWithoutPl.length > 0 && (
-        <div className="bg-teal-50 border border-blue-200 rounded-lg p-3">
-          <div className="flex items-center space-x-2 mb-2">
-            <Package className="w-4 h-4 text-teal-700" />
-            <span className="text-sm font-medium text-blue-900">Bills in {activeBatch} with no packing list yet — click to create one from the bill items:</span>
+      {(billsWithoutPl.length > 0 || unmatchedPlInputs.length > 0) && (
+        <div className="bg-white border border-gray-200 border-l-4 border-l-[#e8552a] rounded-lg p-4">
+          <div className="flex flex-wrap items-center gap-3 mb-3">
+            <div>
+              <div className="text-sm font-semibold text-gray-900">Not in the packing list yet ({billsWithoutPl.length + unmatchedPlInputs.length})</div>
+              <div className="text-xs text-gray-500">These bills belong to this shipment but their items are not listed below. Click one to add its items.</div>
+            </div>
             {billsWithoutPl.length > 1 && (
-              <button disabled={!!creatingFromBill} onClick={() => createAllFromBills(billsWithoutPl, activeBatch)} className="ml-auto px-3 py-1 text-sm font-semibold text-white bg-[#e8552a] rounded-lg disabled:opacity-50">
-                Make all {billsWithoutPl.length} packing lists
+              <button disabled={!!creatingFromBill} onClick={() => createAllFromBills(billsWithoutPl, activeBatch)} className="ml-auto px-3 py-2 text-sm font-semibold text-white bg-[#e8552a] rounded-lg disabled:opacity-50">
+                Add all {billsWithoutPl.length} bills
               </button>
             )}
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {billsWithoutPl.map((b) => (
               <button key={b.id} disabled={creatingFromBill === b.id} onClick={() => createPlFromBill(b)}
-                className="flex items-center gap-1.5 px-2.5 py-1 text-sm bg-white border border-teal-300 rounded hover:bg-teal-100 disabled:opacity-50">
-                <span className="font-medium text-teal-800">{b.cnv_invoice_number || b.bill_number}</span>
-                <span className="text-xs text-gray-500">{b.supplier_name}</span>
-                <Plus className="w-3 h-3 text-teal-700" />
+                className="flex items-center gap-3 px-3 py-2 text-left bg-[#f4f3f1] border border-gray-200 rounded-lg hover:border-[#e8552a] disabled:opacity-50">
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-semibold text-gray-900 truncate">{b.supplier_name || 'Supplier not set'}</div>
+                  <div className="text-xs text-gray-500 truncate">Bill {billLabel(b)}</div>
+                </div>
+                <span className="flex items-center gap-1 text-xs font-semibold text-[#e8552a] whitespace-nowrap"><Plus className="w-3.5 h-3.5" />Add items</span>
               </button>
             ))}
-          </div>
-        </div>
-      )}
-
-      {unmatchedPlInputs.length > 0 && (
-        <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
-          <div className="flex items-center space-x-2 mb-2">
-            <Package className="w-4 h-4 text-amber-600" />
-            <span className="text-sm font-medium text-amber-900">Awaiting Match:</span>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {unmatchedPlInputs.map((pl) => (
-              <button
-                key={pl.id}
-                onClick={() => selectPlInputForLink(pl)}
-                className={`flex items-center space-x-1 px-2 py-1 text-sm bg-white border rounded hover:bg-amber-100 transition-colors ${
-                  pl.purchase_bill_id ? 'border-amber-300' : 'border-emerald-300'
-                }`}
-              >
-                <span className={`font-medium ${pl.purchase_bill_id ? 'text-amber-800' : 'text-emerald-800'}`}>
-                  #{pl.packing_list_no}
-                </span>
-                {!pl.purchase_bill_id && (
-                  <span className="text-xs bg-emerald-100 text-emerald-700 px-1 rounded">Manual</span>
-                )}
-                <Plus className={`w-3 h-3 ${pl.purchase_bill_id ? 'text-amber-600' : 'text-emerald-600'}`} />
-              </button>
-            ))}
+            {unmatchedPlInputs.map((pl) => {
+              const bill = pl.purchase_bill_id ? shipBills.find((x) => x.id === pl.purchase_bill_id) : undefined;
+              return (
+                <button key={pl.id} onClick={() => selectPlInputForLink(pl)}
+                  className="flex items-center gap-3 px-3 py-2 text-left bg-[#f4f3f1] border border-gray-200 rounded-lg hover:border-[#e8552a]">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-semibold text-gray-900 truncate">{pl.supplier_name || 'Supplier not set'}</div>
+                    <div className="text-xs text-gray-500 truncate">Packing list {pl.packing_list_no} · {bill ? 'Bill ' + billLabel(bill) : 'no bill — typed by hand'}</div>
+                  </div>
+                  <span className="flex items-center gap-1 text-xs font-semibold text-[#e8552a] whitespace-nowrap"><Plus className="w-3.5 h-3.5" />Add items</span>
+                </button>
+              );
+            })}
           </div>
         </div>
       )}
@@ -880,7 +886,7 @@ export default function PackingList() {
             onChange={(e) => setSelectedPlNo(e.target.value)}
             className="px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
           >
-            <option value="">All PL</option>
+            <option value="">All packing lists</option>
             {uniquePlNos.map((plNo) => (
               <option key={plNo} value={plNo}>#{plNo}</option>
             ))}
@@ -890,9 +896,9 @@ export default function PackingList() {
             onChange={(e) => setStatusFilter(e.target.value)}
             className="px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
           >
-            <option value="">All Status</option>
-            <option value="matched">Matched</option>
-            <option value="pending">Pending</option>
+            <option value="">All lines</option>
+            <option value="matched">From bill</option>
+            <option value="pending">By hand</option>
           </select>
           {(searchTerm || selectedPlNo || statusFilter) && (
             <button
@@ -1164,14 +1170,13 @@ export default function PackingList() {
             <table className="w-full text-sm border-collapse">
               <thead>
                 <tr className="bg-slate-900 text-white">
-                  <th className="px-3 py-2 text-center font-semibold border border-slate-700 w-28">Packing List No</th>
                   <th className="px-3 py-2 text-center font-semibold border border-slate-700 w-20">NO. OF PKGS</th>
                   <th className="px-3 py-2 text-left font-semibold border border-slate-700">FULL DESCRIPTION OF GOODS</th>
                   <th className="px-3 py-2 text-center font-semibold border border-slate-700 w-20">QTY</th>
                   <th className="px-3 py-2 text-center font-semibold border border-slate-700 w-32">UNIT OF MEASURE</th>
                   <th className="px-3 py-2 text-center font-semibold border border-slate-700 w-24 bg-amber-600">WEIGHT (KG)</th>
                   <th className="px-3 py-2 text-center font-semibold border border-slate-700 w-20 bg-amber-600">CBM</th>
-                  <th className="px-3 py-2 text-center font-semibold border border-slate-700 w-24">Status</th>
+                  <th className="px-3 py-2 text-center font-semibold border border-slate-700 w-28">Source</th>
                   <th className="px-3 py-2 text-center font-semibold border border-slate-700 w-12"></th>
                 </tr>
               </thead>
@@ -1179,14 +1184,24 @@ export default function PackingList() {
                 {filteredItems.map((item, idx) => {
                   const isMatched = !!item.pl_input_id;
                   const isFirstInGroup = firstRowByPlNo.get(item.packing_list_no) === item.id;
+                  const g = isFirstInGroup ? groupInfo(item) : null;
                   return (
+                    <Fragment key={item.id}>
+                    {g && (
+                      <tr className="bg-[#f4f3f1]">
+                        <td colSpan={8} className="px-3 py-2 border border-gray-300 border-t-2 border-t-slate-900">
+                          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+                            <span className="text-sm font-bold text-gray-900">Packing list {item.packing_list_no}</span>
+                            <span className="text-sm font-semibold text-gray-800">{g.supplier || 'Typed by hand'}</span>
+                            {g.bill && <span className="text-xs text-gray-600">Bill {g.bill}</span>}
+                            <span className="ml-auto text-xs text-gray-600">{g.lines} item{g.lines !== 1 ? 's' : ''} · {g.pkgs || '—'} pkgs · {g.kg ? g.kg.toFixed(2) : '—'} kg · {g.cbm ? g.cbm.toFixed(3) : '—'} CBM</span>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
                     <tr
-                      key={item.id}
                       className={`${idx % 2 === 0 ? 'bg-white' : 'bg-gray-50'} hover:bg-teal-50`}
                     >
-                      <td className="px-3 py-2 text-center border border-gray-300 font-medium text-gray-700">
-                        {item.packing_list_no}
-                      </td>
                       <td
                         className={`px-3 py-2 text-center border border-gray-300 ${
                           isFirstInGroup ? 'cursor-pointer hover:bg-teal-100' : 'bg-gray-50'
@@ -1264,7 +1279,7 @@ export default function PackingList() {
                         <span className={`inline-block px-2 py-0.5 rounded text-xs font-bold ${
                           isMatched ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'
                         }`}>
-                          {isMatched ? 'MATCHED' : 'PENDING'}
+                          {isMatched ? 'From bill' : 'By hand'}
                         </span>
                       </td>
                       <td className="px-2 py-2 text-center border border-gray-300">
@@ -1277,12 +1292,12 @@ export default function PackingList() {
                         </button>
                       </td>
                     </tr>
+                    </Fragment>
                   );
                 })}
                 <tr className="bg-slate-900 text-white font-bold">
-                  <td className="px-3 py-2 text-right border border-slate-700">GRAND TOTALS:</td>
                   <td className="px-3 py-2 text-center border border-slate-700 bg-teal-700">{totalPkgs}</td>
-                  <td colSpan={3} className="px-3 py-2 border border-slate-700"></td>
+                  <td colSpan={3} className="px-3 py-2 border border-slate-700">GRAND TOTAL</td>
                   <td className="px-3 py-2 text-right border border-slate-700 bg-amber-600">{totalWeight.toFixed(2)}</td>
                   <td className="px-3 py-2 text-right border border-slate-700 bg-amber-600">{totalCbm.toFixed(3)}</td>
                   <td className="px-3 py-2 border border-slate-700"></td>
@@ -1295,8 +1310,7 @@ export default function PackingList() {
       ) : (
         <div className="bg-white rounded-lg border border-gray-200 p-8 text-center">
           <Package className="w-10 h-10 text-gray-300 mx-auto mb-2" />
-          <p className="text-gray-500 text-sm">No packing list items for {activeBatch === '__unassigned__' ? 'Unassigned' : activeBatch}{billsWithoutPl.length > 0 ? ' — use the blue buttons above to create them from the bills.' : unmatchedPlInputs.length > 0 ? ' — click a PL number above to create its items.' : '.'}</p>
-          <p className="text-xs text-gray-400 mt-1">Click on a PL Input above to create</p>
+          <p className="text-gray-500 text-sm">Nothing in the packing list for {activeBatch === '__unassigned__' ? 'Unassigned' : activeBatch} yet{billsWithoutPl.length + unmatchedPlInputs.length > 0 ? ' — add the bills from the box above.' : '.'}</p>
         </div>
       )}
 
@@ -1308,8 +1322,8 @@ export default function PackingList() {
         <ul className="space-y-0.5 ml-4">
           <li>Click on yellow cells (Weight/CBM) to enter values directly</li>
           <li>Press Tab to move to next cell, Enter to save</li>
-          <li>Items are auto-populated when PL number matches</li>
-          <li>You do not need PL Input: bills show here as buttons — one click makes the packing list from the bill items</li>
+          <li>Each bill is one packing list. Bills not added yet show in the box at the top — click to add their items</li>
+          <li>Packages are typed once per packing list, on its first line</li>
         </ul>
       </div>
     </div>
