@@ -113,10 +113,10 @@ export default function PackingList() {
   }
 
   // Create the PL Input record and its packing list rows straight from a bill that is in the shipment
-  async function createPlFromBill(bill: { id: string; bill_number: string; cnv_invoice_number: string | null; bill_date: string; batch_number: string | null; supplier_name: string }) {
+  async function createPlFromBill(bill: { id: string; bill_number: string; cnv_invoice_number: string | null; bill_date: string; batch_number: string | null; supplier_name: string }, forcedNo?: number) {
     if (!bill.batch_number) return;
-    if (creatingRef.current) return;
-    creatingRef.current = true;
+    if (forcedNo === undefined && creatingRef.current) return;
+    if (forcedNo === undefined) creatingRef.current = true;
     try {
     setCreatingFromBill(bill.id);
     // next number after the HIGHEST PL number in this batch (counting them gave a duplicate number after a delete)
@@ -125,7 +125,7 @@ export default function PackingList() {
       .reduce((max, r) => { const n = parseInt(r.packing_list_no, 10); return isNaN(n) ? max : Math.max(max, n); }, 0);
     const { data: inserted, error } = await supabase.from('pl_input').insert({
       purchase_bill_id: bill.id, date: bill.bill_date, supplier_name: bill.supplier_name, shipper_name: '',
-      packing_list_no: String(existingInBatch + 1), batch_number: bill.batch_number, expected: true, received: false, entered_in_register: false,
+      packing_list_no: String(forcedNo ?? existingInBatch + 1), batch_number: bill.batch_number, expected: true, received: false, entered_in_register: false,
     }).select('id, packing_list_no').single();
     if (error || !inserted) { console.error('Error creating PL Input:', error); alert('Could not create the packing list: ' + (error?.message || 'unknown error')); setCreatingFromBill(null); return; }
     const { data: billItems, error: biErr } = await supabase.from('purchase_bill_items').select('id, item_name, quantity_received, unit').eq('purchase_bill_id', bill.id);
@@ -139,9 +139,27 @@ export default function PackingList() {
       if (e2) { console.error('Error creating packing list items:', e2); alert('Packing list created but items failed: ' + e2.message); }
     }
     setCreatingFromBill(null);
+    if (forcedNo !== undefined) return;
     await loadData();
     setActiveBatch(bill.batch_number);
-    } finally { creatingRef.current = false; }
+    } finally { if (forcedNo === undefined) creatingRef.current = false; }
+  }
+
+  // One click: a packing list for EVERY bill of the batch that has none (so PL Input need not be opened at all)
+  async function createAllFromBills(list: { id: string; bill_number: string; cnv_invoice_number: string | null; bill_date: string; batch_number: string | null; supplier_name: string }[], batch: string) {
+    if (creatingRef.current || !list.length) return;
+    creatingRef.current = true;
+    try {
+      let n = plInputRecords
+        .filter((r) => !r.packing_list_no.startsWith('M') && r.batch_number === batch)
+        .reduce((max, r) => { const v = parseInt(r.packing_list_no, 10); return isNaN(v) ? max : Math.max(max, v); }, 0);
+      for (const b of [...list].sort((x, y) => (x.bill_date || '').localeCompare(y.bill_date || ''))) {
+        n += 1;
+        await createPlFromBill({ ...b, batch_number: batch }, n);
+      }
+      await loadData();
+      setActiveBatch(batch);
+    } finally { creatingRef.current = false; setCreatingFromBill(null); }
   }
 
   async function loadItems() {
@@ -760,7 +778,19 @@ export default function PackingList() {
             )}
           </div>
           {noBatchBills.length > 0 && (<>
-            <p className="text-xs text-gray-700 mb-1">Bills with no packing list yet — click one to make its packing list in this shipment:</p>
+            <p className="text-xs text-gray-700 mb-1">Bills with no packing list yet — click one to make its packing list in this shipment{noBatchBills.length > 1 ? ', or make them all:' : ':'}</p>
+            {noBatchBills.length > 1 && (
+              <button disabled={!!creatingFromBill} onClick={async () => {
+                try {
+                  const batch = await resolveShipmentChoice(assignBatch);
+                  setAssignBatch(batch);
+                  await setBillsShipment(noBatchBills.map((x) => x.id), batch);
+                  await createAllFromBills(noBatchBills, batch);
+                } catch (e) { alert((e as Error).message); }
+              }} className="mb-2 px-3 py-1.5 text-sm font-semibold text-white bg-[#e8552a] rounded-lg disabled:opacity-50">
+                Make all {noBatchBills.length} packing lists
+              </button>
+            )}
             <div className="flex flex-wrap gap-2">
               {noBatchBills.map((b) => (
                 <button key={b.id} disabled={creatingFromBill === b.id} onClick={async () => {
@@ -786,6 +816,11 @@ export default function PackingList() {
           <div className="flex items-center space-x-2 mb-2">
             <Package className="w-4 h-4 text-teal-700" />
             <span className="text-sm font-medium text-blue-900">Bills in {activeBatch} with no packing list yet — click to create one from the bill items:</span>
+            {billsWithoutPl.length > 1 && (
+              <button disabled={!!creatingFromBill} onClick={() => createAllFromBills(billsWithoutPl, activeBatch)} className="ml-auto px-3 py-1 text-sm font-semibold text-white bg-[#e8552a] rounded-lg disabled:opacity-50">
+                Make all {billsWithoutPl.length} packing lists
+              </button>
+            )}
           </div>
           <div className="flex flex-wrap gap-2">
             {billsWithoutPl.map((b) => (
@@ -1274,6 +1309,7 @@ export default function PackingList() {
           <li>Click on yellow cells (Weight/CBM) to enter values directly</li>
           <li>Press Tab to move to next cell, Enter to save</li>
           <li>Items are auto-populated when PL number matches</li>
+          <li>You do not need PL Input: bills show here as buttons — one click makes the packing list from the bill items</li>
         </ul>
       </div>
     </div>
