@@ -735,53 +735,48 @@ export default function PackingList() {
         </div>
       </div>
 
-      {/* Batch Selector */}
-      <div className="flex items-center gap-2 flex-wrap">
-        <span className="text-sm font-medium text-gray-500">Batch:</span>
-        {tabBatches.map((b) => (
-          <button
-            key={b}
-            onClick={() => { setActiveBatch(b); setSelectedPlNo(''); }}
-            className={`px-4 py-1.5 rounded-full text-sm font-semibold border transition-all ${
-              activeBatch === b
-                ? 'bg-slate-900 text-white border-slate-900 shadow'
-                : hasWork(b)
-                  ? 'bg-white text-gray-600 border-gray-300 hover:border-slate-900 hover:text-[#111111]'
-                  : 'bg-white text-gray-400 border-dashed border-gray-300 hover:border-gray-500'
-            }`}
-          >
-            {shipmentNos.includes(b) ? b : `Batch ${b}`}
-            {(() => { const m = tabMeta.get(b); if (!m) return null;
-              if (m.lines > 0) return <span className="ml-1.5 font-normal opacity-80">· {m.lines} item{m.lines !== 1 ? 's' : ''}{m.todo > 0 ? ` · ${m.todo} to do` : ''}</span>;
-              if (m.todo > 0) return <span className={`ml-1.5 font-normal ${activeBatch === b ? 'opacity-80' : 'text-amber-600'}`}>· {m.todo} to do</span>;
-              return <span className="ml-1.5 font-normal">· empty</span>; })()}
-          </button>
-        ))}
-        {showUnassigned && (
-          <button
-            onClick={() => { setActiveBatch('__unassigned__'); setSelectedPlNo(''); }}
-            className={`px-4 py-1.5 rounded-full text-sm font-semibold border transition-all ${
-              activeBatch === '__unassigned__'
-                ? 'bg-gray-700 text-white border-gray-700 shadow'
-                : 'bg-white text-gray-500 border-gray-300 hover:border-gray-500'
-            }`}
-          >
-            Unassigned{noBatchBills.length > 0 ? ` · ${noBatchBills.length} bill${noBatchBills.length !== 1 ? 's' : ''} with no batch` : ''}
-          </button>
-        )}
-        <button
-          onClick={() => setShowBatchHistory(true)}
-          className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-gray-600 bg-white border border-gray-300 rounded-full hover:bg-gray-50 hover:border-gray-400 transition-colors"
-        >
-          <History className="w-4 h-4" />
-          <span>Load Previous</span>
-          <ChevronDown className="w-3 h-3" />
-        </button>
+      {/* Shipment selector: one tile per shipment that has something; empty ones tucked into a dropdown */}
+      <div className="bg-white border border-gray-200 rounded-lg p-3">
+        <div className="flex items-center justify-between mb-2">
+          <span className="text-sm font-semibold text-gray-900">Shipment</span>
+          {tabBatches.filter((b) => !hasWork(b)).length > 0 && (
+            <select value="" onChange={(e) => { if (e.target.value) { setActiveBatch(e.target.value); setSelectedPlNo(''); } }} className="px-2 py-1 text-xs border border-gray-300 rounded-lg bg-white text-gray-600">
+              <option value="">Empty shipments ({tabBatches.filter((b) => !hasWork(b)).length})…</option>
+              {tabBatches.filter((b) => !hasWork(b)).map((b) => <option key={b} value={b}>{shipmentNos.includes(b) ? b : `Batch ${b}`}</option>)}
+            </select>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {tabBatches.filter((b) => hasWork(b) || b === activeBatch).map((b) => {
+            const m = tabMeta.get(b) || { lines: 0, todo: 0 };
+            const on = activeBatch === b;
+            return (
+              <button key={b} onClick={() => { setActiveBatch(b); setSelectedPlNo(''); }}
+                className={`min-w-[150px] px-3 py-2 text-left rounded-lg border transition-all ${on ? 'bg-[#111] text-white border-[#111]' : 'bg-[#f4f3f1] text-gray-800 border-gray-200 hover:border-[#111]'}`}>
+                <div className="text-sm font-bold">{shipmentNos.includes(b) ? b : `Batch ${b}`}</div>
+                <div className={`text-xs ${on ? 'text-gray-300' : 'text-gray-500'}`}>
+                  {m.lines > 0 ? `${m.lines} item${m.lines !== 1 ? 's' : ''}` : 'no items yet'}
+                  {m.todo > 0 && <span className={`ml-1 font-semibold ${on ? 'text-[#ff9a7a]' : 'text-[#e8552a]'}`}>· {m.todo} bill{m.todo !== 1 ? 's' : ''} to add</span>}
+                </div>
+              </button>
+            );
+          })}
+          {showUnassigned && (
+            <button onClick={() => { setActiveBatch('__unassigned__'); setSelectedPlNo(''); }}
+              className={`min-w-[150px] px-3 py-2 text-left rounded-lg border border-dashed transition-all ${activeBatch === '__unassigned__' ? 'bg-[#111] text-white border-[#111]' : 'bg-amber-50 text-gray-800 border-amber-400 hover:border-[#111]'}`}>
+              <div className="text-sm font-bold">No shipment yet</div>
+              <div className={`text-xs ${activeBatch === '__unassigned__' ? 'text-gray-300' : 'text-amber-700'}`}>
+                {unassignedLineIds.length} item{unassignedLineIds.length !== 1 ? 's' : ''}{noBatchBills.length > 0 ? ` · ${noBatchBills.length} bill${noBatchBills.length !== 1 ? 's' : ''} to add` : ''}
+              </div>
+            </button>
+          )}
+          {tabBatches.length === 0 && !showUnassigned && <span className="text-sm text-gray-500">No shipments yet — enter a purchase bill first.</span>}
+        </div>
       </div>
 
       {activeBatch === '__unassigned__' && showUnassigned && (
         <div className="bg-amber-50 border border-amber-300 rounded-lg p-3">
-          <div className="text-sm font-semibold text-gray-900 mb-1">Unassigned = packing lists that are not in any shipment yet</div>
+          <div className="text-sm font-semibold text-gray-900 mb-1">These are not in any shipment yet</div>
           <p className="text-xs text-gray-700 mb-2">{unassignedLineIds.length} line{unassignedLineIds.length !== 1 ? 's' : ''} and {unassignedPlIds.length} PL number{unassignedPlIds.length !== 1 ? 's' : ''} below have no shipment. Choose where they go (an existing shipment, or a new one — the number is made for you), then press the orange button. Everything else on this page works as before.</p>
           <div className="flex flex-wrap items-center gap-2 mb-2">
             <select value={assignBatch} onChange={(e) => setAssignBatch(e.target.value)} className="px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white">
