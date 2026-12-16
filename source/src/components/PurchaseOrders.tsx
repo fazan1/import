@@ -384,6 +384,28 @@ export default function PurchaseOrders({ preselectedSOItems, preselectedSOId, on
     setActiveDropdown(null);
   }
 
+  // Shortcut: save the typed name as a new item in Masters → Items without leaving the PO, and pick it for this line
+  const [addingMaster, setAddingMaster] = useState<number | null>(null);
+  async function addToMaster(index: number) {
+    const name = (searchTerms[index] || '').trim();
+    if (!name || addingMaster !== null) return;
+    const dup = allItems.find((i) => i.item_name.trim().toLowerCase() === name.toLowerCase());
+    if (dup) { selectItem(index, dup); return; }
+    setAddingMaster(index);
+    const row = items[index];
+    const { data, error } = await supabase.from('items').insert({
+      item_name: name, sku: null, unit: row.unit || 'Piece', purchase_price: parseFloat(row.unit_price_cny) || 0, purchase_currency: 'CNY',
+      sales_price: 0, sales_currency: 'LKR', updated_at: new Date().toISOString(),
+    }).select('id, item_name, sku, unit, purchase_price, purchase_currency').single();
+    setAddingMaster(null);
+    if (error || !data) { alert('Could not add the item to Items: ' + (error?.message || 'unknown error')); return; }
+    const rec = data as ItemRecord;
+    setAllItems((prev) => [...prev, rec].sort((a, b) => a.item_name.localeCompare(b.item_name)));
+    const price = row.unit_price_cny;
+    selectItem(index, rec);
+    if (price) setItems((prev) => prev.map((it, i) => (i === index ? { ...it, unit_price_cny: price } : it)));
+  }
+
   function handleItemSearch(index: number, value: string) {
     const newSearchTerms = [...searchTerms];
     newSearchTerms[index] = value;
@@ -1142,7 +1164,12 @@ export default function PurchaseOrders({ preselectedSOItems, preselectedSOId, on
                       />
                       {activeDropdown === index && filteredItems.length === 0 && (searchTerms[index] || '').trim() !== '' && (
                         <div className="absolute z-10 w-full min-w-[260px] mt-1 bg-white border border-gray-200 rounded-lg shadow-lg px-3 py-2 text-xs text-gray-500">
-                          No item found in Items. It will be saved as typed — add it in Masters → Items to pick it next time.
+                          <div className="mb-2">Not in Items yet.</div>
+                          <button type="button" disabled={addingMaster !== null} onMouseDown={(e) => e.preventDefault()} onClick={() => addToMaster(index)}
+                            className="w-full px-3 py-2 text-sm font-semibold text-white bg-[#e8552a] rounded-lg disabled:opacity-50">
+                            {addingMaster === index ? 'Adding…' : `+ Add "${(searchTerms[index] || '').trim()}" to Items`}
+                          </button>
+                          <div className="mt-2">Or leave it — it is saved on this PO as typed.</div>
                         </div>
                       )}
                       {activeDropdown === index && filteredItems.length > 0 && (
