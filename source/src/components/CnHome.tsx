@@ -106,7 +106,6 @@ export default function CnHome({ name, onNavigate }: { name?: string | null; onN
   const actions = [
     { label: 'New PO', icon: ClipboardList, view: 'purchase-orders' },
     { label: 'Bills', icon: Receipt, view: 'purchase-bills' },
-    { label: 'PL Input', icon: ListChecks, view: 'pl-input' },
     { label: 'Packing list', icon: Package, view: 'packing-list' },
     { label: 'Shipping', icon: Container, view: 'shipping' },
     { label: 'Costing', icon: BarChart3, view: 'costing-duty' },
