@@ -194,7 +194,7 @@ export default function PackingList() {
   const plWithLines = new Set(items.map((i) => i.pl_input_id).filter(Boolean));
   const tabInfo = (b: string) => ({
     lines: items.filter((i) => i.batch_number === b).length,
-    todo: plInputRecords.filter((p) => p.batch_number === b && !plWithLines.has(p.id)).length + shipBills.filter((x) => x.batch_number === b && !billsWithPl.has(x.id)).length,
+    todo: plInputRecords.filter((p) => p.batch_number === b && !plWithLines.has(p.id) && !items.some((i) => i.batch_number === b && i.packing_list_no === p.packing_list_no)).length + shipBills.filter((x) => x.batch_number === b && !billsWithPl.has(x.id)).length,
   });
   const tabMeta = new Map(tabBatchesRaw.map((b) => [b, tabInfo(b)] as const));
   const hasWork = (b: string) => { const m = tabMeta.get(b); return !!m && (m.lines > 0 || m.todo > 0); };
@@ -617,8 +617,11 @@ export default function PackingList() {
   const billsWithoutPl = activeBatch === '__unassigned__' ? [] : shipBills.filter((b) => b.batch_number === activeBatch && !plBillIds.has(b.id));
 
   const matchedPlInputIds = new Set(batchItems.filter((i) => i.pl_input_id).map((i) => i.pl_input_id));
+  // a packing list number that already has lines (even lines typed by hand, not linked to it) is NOT waiting:
+  // offering "Add items" there would put the same goods in twice
+  const plNosWithLines = new Set(batchItems.map((i) => i.packing_list_no));
   const unmatchedPlInputs = batchPlInputRecords.filter(
-    (pl) => !matchedPlInputIds.has(pl.id)
+    (pl) => !matchedPlInputIds.has(pl.id) && !plNosWithLines.has(pl.packing_list_no)
   );
 
   const filteredItems = batchItems.filter((item) => {
