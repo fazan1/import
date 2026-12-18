@@ -224,13 +224,13 @@ export default function PurchaseOrderPrint({ orderId, onClose }: PurchaseOrderPr
                   <td className="px-3 py-2.5 text-center text-gray-600">{item.unit}</td>
                   <td className="px-3 py-2.5 text-right text-gray-700">{Number(item.quantity).toLocaleString()}</td>
                   <td className="px-3 py-2.5 text-right text-gray-700">
-                    {Number(item.unit_price_cny || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    {Number(item.unit_price_cny || 0) > 0 ? Number(item.unit_price_cny).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : ''}
                   </td>
                   <td className="px-3 py-2.5 text-right text-gray-500">
                     {Number(item.weight_kg) > 0 ? Number(item.weight_kg).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—'}
                   </td>
                   <td className="px-3 py-2.5 text-right font-semibold text-gray-900">
-                    {(Number(item.quantity) * Number(item.unit_price_cny || 0)).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    {Number(item.unit_price_cny || 0) > 0 ? (Number(item.quantity) * Number(item.unit_price_cny)).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : ''}
                   </td>
                 </tr>
               ))}

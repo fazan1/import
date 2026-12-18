@@ -522,14 +522,15 @@ export default function PurchaseOrders({ preselectedSOItems, preselectedSOId, on
     const validItems = items.filter(item =>
       item.item_name.trim() &&
       parseFloat(item.quantity) > 0 &&
-      parseFloat(item.unit_price_cny) >= 0
+      // price is optional: a PO can be saved before the supplier gives the price (saved as 0, filled in later on the PO or the bill)
+      (item.unit_price_cny.trim() === '' || parseFloat(item.unit_price_cny) >= 0)
     );
 
     if (!selectedSupplier) return;
     // a line with a name but no quantity/price used to be dropped without a word
     const badLines = items.filter(item => item.item_name.trim() && !validItems.includes(item));
     if (badLines.length) {
-      alert('Please enter a quantity and price for: ' + badLines.map(i => i.item_name.trim()).join(', '));
+      alert('Please enter a quantity for: ' + badLines.map(i => i.item_name.trim()).join(', '));
       return;
     }
     if (validItems.length === 0) {
@@ -587,7 +588,7 @@ export default function PurchaseOrders({ preselectedSOItems, preselectedSOId, on
         item_id: item.item_id,
         item_name: item.item_name.trim(),
         quantity: parseFloat(item.quantity),
-        unit_price_cny: parseFloat(item.unit_price_cny),
+        unit_price_cny: parseFloat(item.unit_price_cny) || 0,
         unit: item.unit,
         weight_kg: parseFloat(item.weight_kg) || 0,
         cbm: parseFloat(item.cbm) || 0
@@ -691,7 +692,7 @@ export default function PurchaseOrders({ preselectedSOItems, preselectedSOId, on
         item_id: item.item_id,
         item_name: item.item_name.trim(),
         quantity: parseFloat(item.quantity),
-        unit_price_cny: parseFloat(item.unit_price_cny),
+        unit_price_cny: parseFloat(item.unit_price_cny) || 0,
         unit: item.unit,
         weight_kg: parseFloat(item.weight_kg) || 0,
         cbm: parseFloat(item.cbm) || 0
@@ -1252,7 +1253,7 @@ export default function PurchaseOrders({ preselectedSOItems, preselectedSOId, on
                       value={item.unit_price_cny}
                       onChange={(e) => updateItem(index, 'unit_price_cny', e.target.value)}
                       className="col-span-2 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500 text-sm"
-                      placeholder="Price"
+                      placeholder="Price (optional)"
                       min="0"
                       step="0.01"
                     />
@@ -1293,6 +1294,9 @@ export default function PurchaseOrders({ preselectedSOItems, preselectedSOId, on
               <X className="w-4 h-4 inline mr-1" />
               Cancel
             </button>
+            {items.some(i => i.item_name.trim() && !(parseFloat(i.unit_price_cny) > 0)) && (
+              <span className="self-center text-xs text-amber-700 mr-2">{items.filter(i => i.item_name.trim() && !(parseFloat(i.unit_price_cny) > 0)).length} line(s) have no price — that is fine, add it later on the PO or on the bill.</span>
+            )}
             <button
               onClick={handleSave}
               disabled={!selectedSupplier || items.every(i => !i.item_name.trim()) || saving}
@@ -1491,10 +1495,10 @@ export default function PurchaseOrders({ preselectedSOItems, preselectedSOId, on
                                 <td className="py-2 text-gray-900">{item.item_name}</td>
                                 <td className="py-2 text-right text-gray-600">{item.quantity}</td>
                                 <td className="py-2 text-right text-gray-600">
-                                  {item.unit_price_cny.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                  {item.unit_price_cny > 0 ? item.unit_price_cny.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : <span className="text-amber-600">no price yet</span>}
                                 </td>
                                 <td className="py-2 text-right font-medium text-gray-900">
-                                  {(item.quantity * item.unit_price_cny).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                  {item.unit_price_cny > 0 ? (item.quantity * item.unit_price_cny).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—'}
                                 </td>
                               </tr>
                             ))}

@@ -7,7 +7,7 @@ Owner: Fazeem (not a developer). He wants exact copy-paste SQL and files, not de
 
 ## How to build and deliver (always do this)
 1. `npx tsc -b && npx vite build --assetsDir .`  → produces dist/ with index.html, index-*.js, index-*.css + the public/ pages (trade-finder.html, glove-*.html). Also copy source/api/assistant.cjs to /api/assistant.js AND source/api/backup.cjs to /api/backup.js AND source/api/chinese.cjs to /api/chinese.js at the repo root (Vercel functions: guide-page ask box; nightly backup; Learn Chinese Talk).
-2. Bump the version in src/App.tsx: `{APP_TITLE} / VNN` and `">vNN<` (version on the Sign out button) (current: V304)
+2. Bump the version in src/App.tsx: `{APP_TITLE} / VNN` and `">vNN<` (version on the Sign out button) (current: V305)
 3. Zip: site-flat-vNN.zip (the 3 files inside dist/) and source-full-vNN.zip (src, index.html, package.json, vite.config.ts, tsconfig*.json, postcss.config.js, tailwind.config.js)
 4. He uploads the 3 flat files to the TOP LEVEL of the GitHub repo (replace), Vercel deploys. Header shows VNN.
 5. Any database change goes in a separate .sql file for Supabase SQL Editor. Always: safe to re-run, nothing deleted, say it must run on the MAIN project only, and test on a local Postgres first (su postgres … pg_ctl, see history).
@@ -241,6 +241,7 @@ charity-setup, bulk-import-admin-only, item-charges-costing. Applied 14 Oct 2026
   v229 NG print headers darker/bolder (title, sub line, section titles, table head).
   v230 all NG prints bigger + black (ngPrint 15.5px body / 15px tables / 28px title; order PI/PO print the same sizes, A4 landscape).
   v231 NG prints fit a phone page: Items print = 7 columns (Item, China ₦, Duty ₦, Landed ₦, Selling ₦, Margin, Stock), Stock print = 6; print cells may wrap (no nowrap) so the browser does not shrink the page.
+  v305 PO can be saved WITHOUT a price, both books (owner asked). An empty price box used to block the save (parseFloat('') is NaN); now only item name + quantity are required, an empty price is stored as 0 (column stays a number, no SQL). The form shows 'N line(s) have no price' as a note, the PO list shows 'no price yet' instead of 0.00. The real price is typed later on the PO (edit) or on the bill.
   v304 PO form: visible '+ New product' button (owner meant this, not the dropdown hint) opens the Items master form in a popup (name, SKU, unit, CNY buying price, LKR selling price); 'Save and add to PO' inserts into items and puts it on the first empty line or a new line. The old '+ Add Item' link is renamed '+ Add line'. v303 dropdown button kept.
   v303 PO form shortcut (owner: 'shortcut in PO to add new item, opening master'): when the typed item is not in Items, the dropdown shows '+ Add "name" to Items' - inserts into items (same payload as Masters -> Items: unit from the line, purchase_price = typed CNY price, CNY/LKR), picks it for the line, no leaving the PO. An existing same-name item is picked instead of duplicated.
   v302 Packing List: a PL number whose lines were typed by hand (pl_input_id null, same batch + packing_list_no) was still shown in 'Not in the packing list yet' - clicking 'Add items' would have doubled the goods (owner screenshot: Blue Yarn, PL 1, bill CNV-0005). Now a PL number with any lines under its number is not waiting; tile 'bills to add' count follows the same rule.
