@@ -47,14 +47,15 @@ export default function ExpensePool() {
     setLoading(false);
   }
 
-  // ---- pool state (all time) ----
+  // ---- pool state: THE SELECTED MONTH ONLY. Owner rule: every month runs on its own, nothing is carried
+  // over from earlier months (so bank + cash here always equals "Balance left this month").
   const pool = useMemo(() => {
     let bank = 0, cash = 0;
-    deps.forEach((d) => { if (d.via === 'Cash') cash += d.amount; else bank += d.amount; });
-    exps.forEach((e) => { if (e.via === 'Cash') cash -= e.amount; else bank -= e.amount; });
-    moves.forEach((m) => { if (m.dir === 'to_cash') { bank -= m.amount; cash += m.amount; } else { cash -= m.amount; bank += m.amount; } });
+    deps.filter((d) => d.entry_date.startsWith(month)).forEach((d) => { if (d.via === 'Cash') cash += d.amount; else bank += d.amount; });
+    exps.filter((e) => e.entry_date.startsWith(month)).forEach((e) => { if (e.via === 'Cash') cash -= e.amount; else bank -= e.amount; });
+    moves.filter((m) => m.entry_date.startsWith(month)).forEach((m) => { if (m.dir === 'to_cash') { bank -= m.amount; cash += m.amount; } else { cash -= m.amount; bank += m.amount; } });
     return { bank, cash, total: bank + cash };
-  }, [deps, exps, moves]);
+  }, [deps, exps, moves, month]);
 
   // ---- this month ----
   const mExps = exps.filter((e) => e.entry_date.startsWith(month));
@@ -85,7 +86,7 @@ export default function ExpensePool() {
     const row = (c: (string | number)[]) => `<tr>${c.map((x, i) => `<td class="${i >= c.length - 1 || typeof x === 'number' ? 'r' : ''}">${esc(x)}</td>`).join('')}</tr>`;
     w.document.write(`<html><head><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"><title>Expense pool — ${monthName(month)}</title><style>body{font-family:'IBM Plex Sans',Arial,sans-serif;font-size:12px;margin:24px;color:#111}h1{font-size:18px;margin:0}h2{font-size:12px;color:#555;margin:2px 0 12px;font-weight:normal}h3{font-size:13px;margin:14px 0 4px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ccc;padding:5px 6px;text-align:left}th{background:#f3f4f6;font-size:11px}.r{text-align:right}.tot td{font-weight:bold;background:#f9fafb}</style></head><body>
       <h1>Expense pool — ${monthName(month)}</h1><h2>printed ${new Date().toLocaleDateString('en-GB')}</h2>
-      <h3>Pool summary</h3><table><tr class="tot"><td>Balance left this month</td><td class="r">${n0(mIn - mSpent)}</td></tr><tr><td>In the bank</td><td class="r">${n0(pool.bank)}</td></tr><tr><td>Cash drawer</td><td class="r">${n0(pool.cash)}</td></tr><tr class="tot"><td>Pool holds</td><td class="r">${n0(pool.total)}</td></tr><tr><td>Deposits this month</td><td class="r">${n0(mIn)}</td></tr><tr><td>Spent this month</td><td class="r">${n0(mSpent)}</td></tr></table>
+      <h3>Pool summary</h3><table><tr class="tot"><td>Balance left this month</td><td class="r">${n0(mIn - mSpent)}</td></tr><tr><td>In the bank</td><td class="r">${n0(pool.bank)}</td></tr><tr><td>Cash drawer</td><td class="r">${n0(pool.cash)}</td></tr><tr class="tot"><td>Held this month (bank + cash)</td><td class="r">${n0(pool.total)}</td></tr><tr><td>Deposits this month</td><td class="r">${n0(mIn)}</td></tr><tr><td>Spent this month</td><td class="r">${n0(mSpent)}</td></tr></table>
       <h3>Budget vs actual</h3><table><thead><tr><th>Category</th><th class="r">Budget</th><th class="r">Spent</th><th class="r">Left</th></tr></thead><tbody>${byCat.map((b) => row([b.c.name, n0(b.c.budget), n0(b.spent), n0(b.c.budget - b.spent)])).join('')}<tr class="tot"><td>Total</td><td class="r">${n0(totalBudget)}</td><td class="r">${n0(mSpent)}</td><td class="r">${n0(totalBudget - mSpent)}</td></tr></tbody></table>
       <h3>Payments</h3><table><thead><tr><th>Date</th><th>Category</th><th>Paid to</th><th>Note</th><th>Via</th><th class="r">Amount</th></tr></thead><tbody>${[...mExps].sort((a, b) => a.entry_date.localeCompare(b.entry_date)).map((e) => row([fmtD(e.entry_date), e.category, e.paid_to ?? '', e.note ?? '', e.via, n0(e.amount)])).join('')}</tbody></table>
       ${mDeps.length ? `<h3>Deposits</h3><table><thead><tr><th>Date</th><th>Note</th><th>Via</th><th class="r">Amount</th></tr></thead><tbody>${mDeps.map((d) => row([fmtD(d.entry_date), d.note ?? '', d.via, n0(d.amount)])).join('')}</tbody></table>` : ''}
@@ -117,7 +118,7 @@ export default function ExpensePool() {
         <div className={`${card} p-4`}><p className="text-xs text-gray-500">Put in · {monthName(month).split(' ')[0]}</p><p className="text-2xl font-bold text-green-700">Rs {n0(mIn)}</p></div>
         <div className={`${card} p-4`}><p className="text-xs text-gray-500">Spent · {monthName(month).split(' ')[0]}</p><p className="text-2xl font-bold text-gray-900">Rs {n0(mSpent)}</p><p className="text-[11px] text-gray-500">of budget {n0(totalBudget)}</p></div>
         <div className={`${card} p-4 ${totalBudget - mSpent < 0 ? 'border-red-300' : ''}`}><p className="text-xs text-gray-500">Budget left</p><p className={`text-2xl font-bold ${totalBudget - mSpent < 0 ? 'text-red-700' : 'text-gray-900'}`}>Rs {n0(totalBudget - mSpent)}</p></div>
-        <div className={`${card} p-4 ${pool.total < 0 ? 'border-red-300' : ''}`}><p className="text-xs text-gray-500">All-time balance</p><p className={`text-2xl font-bold ${pool.total < 0 ? 'text-red-700' : 'text-gray-900'}`}>Rs {n0(pool.total)}</p><p className="text-[11px] text-gray-500">bank {n0(pool.bank)} · cash {n0(pool.cash)}</p></div>
+        <div className={`${card} p-4 ${pool.total < 0 ? 'border-red-300' : ''}`}><p className="text-xs text-gray-500">Where it is · {monthName(month).split(' ')[0]}</p><p className={`text-2xl font-bold ${pool.total < 0 ? 'text-red-700' : 'text-gray-900'}`}>Rs {n0(pool.total)}</p><p className="text-[11px] text-gray-500">bank {n0(pool.bank)} · cash {n0(pool.cash)}</p></div>
       </div>
 
       <div className="flex items-center gap-2 mb-3 flex-wrap">
